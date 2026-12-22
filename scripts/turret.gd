@@ -6,9 +6,9 @@ extends Node
 ## w celowniku) ustawia `fine_aim`. Stabilizacja dwuosiowa trzyma kierunek działa,
 ## gdy kadłub skręca lub buja się na nierównościach.
 ##
-## W Blenderze "Turret 2" (i wszystko, co ma się z nim kiwać) musi być dzieckiem "Turret 1",
-## a wszystko, co obraca się z wieżą, dzieckiem "Turret 1". Środki (origin) obu części
-## muszą leżeć na osiach obrotu.
+## Części wieży nie muszą być połączone w Blenderze: przy starcie gra sama przypina do wieży
+## wszystko, co jej dotyka (TurretGrouping). Środki (origin) "Turret 1" i "Turret 2"
+## muszą leżeć na osiach obrotu (pionowa oś wieży i oś czopów działa).
 
 ## Jak mocno napędy poprawiają różnicę między zadanym a prawdziwym kierunkiem (na sekundę).
 const SERVO_GAIN := 12.0
@@ -23,6 +23,12 @@ const SERVO_GAIN := 12.0
 @export var gun_part_name := "Turret 2"
 ## Nazwa części, przy której stoi kamera celownika działonowego.
 @export var sight_part_name := "Peryskop gunnera"
+## Nazwa kadłuba w modelu.
+@export var hull_part_name := "Hull"
+## Sam przypina do wieży części, które w Blenderze nie są jej dziećmi.
+@export var auto_group_parts := true
+## Części, które zawsze zostają przy kadłubie (początek nazwy, małe litery bez polskich znaków).
+@export var hull_only_parts := PackedStringArray(["kolo", "zawieszenie"])
 
 @export_group("Szybkość")
 ## Obrót wieży strzałkami (stopnie na sekundę).
@@ -73,14 +79,17 @@ var _aim := Vector3.FORWARD
 
 
 func _ready() -> void:
+	set_physics_process(false)
 	_traverse_node = model.find_child(traverse_part_name, true, false) as Node3D
 	_gun_node = model.find_child(gun_part_name, true, false) as Node3D
 	if _traverse_node == null or _gun_node == null:
 		push_error("Turret: brak części \"%s\" albo \"%s\" w modelu." % [traverse_part_name, gun_part_name])
-		set_physics_process(false)
 		return
-	if not _traverse_node.is_ancestor_of(_gun_node):
-		push_warning("Turret: \"%s\" nie jest dzieckiem \"%s\" w Blenderze, działo nie obróci się z wieżą."
+	if auto_group_parts:
+		var hull := model.find_child(hull_part_name, true, false) as Node3D
+		await TurretGrouping.new().apply(model, hull, _traverse_node, _gun_node, hull_only_parts)
+	elif not _traverse_node.is_ancestor_of(_gun_node):
+		push_warning("Turret: \"%s\" nie jest dzieckiem \"%s\", działo nie obróci się z wieżą."
 				% [gun_part_name, traverse_part_name])
 	_traverse_rest = _traverse_node.transform
 	_gun_rest = _gun_node.transform
@@ -89,6 +98,7 @@ func _ready() -> void:
 		_collision_rest = turret_collision.transform
 	_aim = _hull_basis() * Vector3.BACK
 	_create_sight_camera()
+	set_physics_process(true)
 
 
 func _physics_process(delta: float) -> void:

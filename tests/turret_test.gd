@@ -18,19 +18,31 @@ func _ready() -> void:
 
 func _run() -> void:
 	var main := MAIN.instantiate()
-	# Tak, jak po połączeniu w Blenderze: "Turret 2" jest dzieckiem "Turret 1".
-	var model: Node3D = main.get_node("Tank/Model")
-	var lower: Node3D = model.get_node("Turret 1")
-	var upper: Node3D = model.get_node("Turret 2")
-	var upper_transform := lower.transform.affine_inverse() * upper.transform
-	model.remove_child(upper)
-	lower.add_child(upper)
-	upper.transform = upper_transform
 	add_child(main)
 	tank = main.get_node("Tank")
 	tank.global_position = Vector3(0, 1, -300)
 	turret = tank.get_node("Turret")
 	await _wait(2.0)
+
+	# Części przypięte automatycznie (model nie ma hierarchii z Blendera).
+	var model: Node3D = tank.get_node("Model")
+	var lower: Node3D = model.find_child("Turret 1", true, false)
+	var upper: Node3D = model.find_child("Turret 2", true, false)
+	var expect := {
+		"Turret 2": lower, "Lufa": upper, "Klapa na wiezy 2": upper, "Czujniki laseru": upper,
+		"Montowanie Granatow dymnych_001": upper, "Montowanie Granatow dymnych_012": upper,
+		"Peryskop gunnera": lower, "Peryskop Dowodcy": lower, "Stacja Meteorologiczna": lower,
+		"Montowanie Granatow dymnych_010": model, "Antena 1": model, "Kolo L 1": model,
+	}
+	var wrong := 0
+	for part_name in expect:
+		var part := model.find_child(part_name, true, false)
+		if part == null or part.get_parent() != expect[part_name]:
+			wrong += 1
+			_check(false, "%s jest pod %s" % [part_name, part.get_parent().name if part else "?"])
+	var on_upper := upper.get_child_count()
+	var on_lower := lower.get_child_count()
+	print("== Automatyczne przypięcie: pod górną wieżą %d części, pod dolną %d, błędów w próbce: %d" % [on_upper, on_lower, wrong])
 
 	Input.action_press("turret_left")
 	await _wait(2.0)
