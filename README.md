@@ -25,8 +25,16 @@ Agenci AI i programiści: zacznijcie od [AGENTS.md](AGENTS.md) i [docs/ETAPY.md]
 | prawy przycisk myszy + ruch myszą | obrót kamery wokół wozu |
 | kółko myszy | przybliżenie / oddalenie kamery |
 | C | kamera wraca za wóz |
+| strzałki ← → | obrót wieży (32°/s) |
+| strzałki ↑ ↓ | podnoszenie i opuszczanie działa (51°/s) |
+| X | celownik działonowego / powrót do kamery za wozem |
+| prawy przycisk myszy w celowniku | precyzyjne celowanie: im dalej odsuniesz mysz, tym szybciej (do 8°/s i 12°/s) |
 
-Strzałki są zarezerwowane dla wieży (następny etap).
+Działo ma stabilizację dwuosiową: trzyma kierunek, gdy kadłub skręca albo buja się na nierównościach.
+
+## Wieża
+
+Niczego nie trzeba łączyć w Blenderze: przy starcie gra sama przypina do dolnej części wieży (`Turret 1`) i do górnej z działem (`Turret 2`) wszystko, co ich dotyka. Środki (origin) `Turret 1` i `Turret 2` muszą leżeć na osiach obrotu (w obecnym modelu tak jest). Szybkości, kąty działa i stabilizację zmienisz w Godocie: otwórz `scenes/tank.tscn`, kliknij węzeł **Turret** i zmieniaj wartości w panelu **Inspector** (np. **Kąty działa → Max Elevation Deg**).
 
 ## Jak uruchomić (Windows)
 
@@ -90,6 +98,9 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `scripts/tank.gd` | fizyka wozu: zawieszenie, napęd, opony, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem |
 | `scripts/hud.gd` | licznik prędkości |
+| `scripts/turret.gd` | wieża, działo i stabilizacja |
+| `scripts/turret_grouping.gd` | samo przypinanie części do wieży |
+| `scripts/gunner_sight.gd` | celownik działonowego |
 | `scripts/vehicle_paint.gd` | malowanie części, które nie mają koloru z Blendera |
 | `materials/` | materiały (kolory) wozu |
 | `scenes/main.tscn` | główna scena gry |
@@ -98,6 +109,7 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `tests/drive_test.gd` | automatyczny test jazdy (dla programisty) |
 | `tests/camera_test.gd` | automatyczny test kamery (dla programisty) |
 | `tests/paint_test.gd` | automatyczny test malowania (dla programisty) |
+| `tests/turret_test.gd` | automatyczny test wieży i celownika (dla programisty) |
 
 Testy uruchamia się bez okna:
 
@@ -105,4 +117,5 @@ Testy uruchamia się bez okna:
 godot --headless --path . --fixed-fps 120 res://tests/drive_test.tscn
 godot --headless --path . --fixed-fps 60 res://tests/camera_test.tscn
 godot --headless --path . res://tests/paint_test.tscn
+godot --headless --path . --fixed-fps 120 res://tests/turret_test.tscn
 ```

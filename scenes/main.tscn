@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/tank.tscn" id="2_tank"]
 [ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_camera"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="4_hud"]
+[ext_resource type="Script" path="res://scripts/gunner_sight.gd" id="5_sight"]
 
 [node name="Main" type="Node3D"]
 
@@ -45,5 +46,36 @@ grow_vertical = 0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 22
-text = "W/S: jazda    A/D: skręt    Spacja: hamulec    R: postaw wóz na koła
-Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz"
+text = "W/S: jazda    A/D: skręt    Spacja: hamulec    R: postaw wóz na koła    Strzałki: wieża i działo
+Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz    X: celownik"
+
+[node name="GunnerSight" type="Control" parent="HUD" node_paths=PackedStringArray("turret", "chase_camera")]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_sight")
+turret = NodePath("../../Tank/Turret")
+chase_camera = NodePath("../../ChaseCamera")
+
+[node name="Info" type="Label" parent="HUD/GunnerSight"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -450.0
+offset_top = -140.0
+offset_right = 450.0
+offset_bottom = -104.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+text = "Wieża +0.0°    Działo +0.0°"

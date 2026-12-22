@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/tank.gd" id="1_tank"]
 [ext_resource type="PackedScene" path="res://models/Czolg_1.glb" id="2_model"]
 [ext_resource type="Script" path="res://scripts/vehicle_paint.gd" id="3_paint"]
+[ext_resource type="Script" path="res://scripts/turret.gd" id="4_turret"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
 size = Vector3(3.3, 1.4, 7.3)
@@ -33,3 +34,8 @@ shape = SubResource("BoxShape3D_turret")
 [node name="Paint" type="Node" parent="." node_paths=PackedStringArray("model")]
 script = ExtResource("3_paint")
 model = NodePath("../Model")
+
+[node name="Turret" type="Node" parent="." node_paths=PackedStringArray("model", "turret_collision")]
+script = ExtResource("4_turret")
+model = NodePath("../Model")
+turret_collision = NodePath("../TurretCollision")

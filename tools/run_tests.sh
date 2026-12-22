@@ -35,7 +35,9 @@ for scene in tests/*_test.tscn; do
 		*) fps=(--fixed-fps 120) ;;
 	esac
 	echo "=== $name"
-	output="$("$GODOT" --headless --path . "${fps[@]}" "res://$scene" 2>&1)"
+	# Limit czasu: test z błędem w skrypcie nie kończy się sam i wisiałby w nieskończoność.
+	output="$(timeout 300 "$GODOT" --headless --path . "${fps[@]}" "res://$scene" 2>&1)"
+	[ $? -eq 124 ] && echo "PRZEKROCZONY CZAS (sprawdź SCRIPT ERROR powyżej)"
 	# Pomijamy szum silnika, zostawiamy wyniki testu i błędy skryptów.
 	echo "$output" | grep -v -E 'leaked at exit|^\s+at: |^$|^Godot Engine|Jolt Physics job system|GDScript backtrace|^\s+\[[0-9]+\] '
 	if ! echo "$output" | grep -q 'RESULT: PASS'; then

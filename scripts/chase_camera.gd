@@ -40,6 +40,12 @@ var _pitch := 0.0
 var _distance := 0.0
 var _target_distance := 0.0
 var _rotating := false
+## Wyłączane, gdy patrzysz przez celownik (wtedy mysz steruje wieżą).
+var input_enabled := true:
+	set(value):
+		input_enabled = value
+		if not value:
+			_set_rotating(false)
 
 
 func _ready() -> void:
@@ -51,6 +57,8 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
 	var button := event as InputEventMouseButton
 	if button:
 		match button.button_index:
