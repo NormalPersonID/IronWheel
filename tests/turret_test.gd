@@ -114,15 +114,21 @@ func _run() -> void:
 		_mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
 	await _wait(1.5)
 	var fov_min := turret.sight_camera.fov
-	print("== Zoom kółkiem: 12x -> pole widzenia %.2f° (oczekiwane %.2f°), 4x -> %.2f° (oczekiwane %.2f°)"
-			% [fov_max, sight.fov_for_zoom(12.0), fov_min, sight.fov_for_zoom(4.0)])
-	_check(absf(fov_max - sight.fov_for_zoom(12.0)) < 0.1 and absf(fov_min - sight.fov_for_zoom(4.0)) < 0.1, "zoom 4x-12x nie działa")
+	print("== Zoom kółkiem: 20x -> pole widzenia %.2f° (oczekiwane %.2f°), 2x -> %.2f° (oczekiwane %.2f°)"
+			% [fov_max, sight.fov_for_zoom(20.0), fov_min, sight.fov_for_zoom(2.0)])
+	_check(absf(fov_max - sight.fov_for_zoom(20.0)) < 0.1 and absf(fov_min - sight.fov_for_zoom(2.0)) < 0.1, "zoom 2x-20x nie działa")
 
 	var thermal := InputEventAction.new()
 	thermal.action = &"toggle_thermal"
 	thermal.pressed = true
 	Input.parse_input_event(thermal)
 	await _wait(0.1)
+	var screen_material: ShaderMaterial = main.get_node("HUD/GunnerSight/Screen").material
+	var glitch_start: float = screen_material.get_shader_parameter("glitch")
+	await _wait(0.5)
+	var glitch_end: float = screen_material.get_shader_parameter("glitch")
+	print("== Zacięcie obrazu po przełączeniu: %.2f po 0,1 s, %.2f po 0,6 s" % [glitch_start, glitch_end])
+	_check(glitch_start > 0.3 and glitch_end == 0.0, "brak zacięcia obrazu przy przełączaniu termowizji")
 	var thermal_on: bool = sight.is_thermal() and turret.sight_camera.environment != null
 	Input.parse_input_event(thermal)
 	await _wait(0.1)

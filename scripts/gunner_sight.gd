@@ -4,8 +4,9 @@ extends Control
 ## X: celownik / kamera za wozem. W celowniku:
 ## - strzałki obracają wieżę jak zwykle,
 ## - prawy przycisk myszy: precyzyjne celowanie (im dalej odsuniesz mysz, tym szybciej, ale powoli),
-## - kółko myszy: przybliżenie (domyślnie 4x-12x),
-## - N: termowizja (zielony obraz, ciepłe obiekty świecą).
+## - kółko myszy: przybliżenie (domyślnie 2x-20x),
+## - N: termowizja (zielony obraz, ciepłe obiekty świecą). Przełączenie daje krótkie
+##   "zacięcie" obrazu, jak przy zmianie kamery w FNAF.
 
 ## Wieża, którą steruje celownik.
 @export var turret: Turret
@@ -19,23 +20,23 @@ extends Control
 @export var fine_aim_curve := 1.7
 
 @export_group("Przybliżenie")
-## Przybliżenie po włączeniu celownika.
-@export var min_zoom := 4.0
-## Największe przybliżenie.
-@export var max_zoom := 12.0
-## O ile zmienia przybliżenie jeden ruch kółka.
-@export var zoom_step := 1.0
+## Kolejne przybliżenia pod kółkiem myszy. Pierwsze jest ustawiane po włączeniu gry.
+@export var zoom_levels := PackedFloat32Array([2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20])
 ## Pole widzenia odpowiadające przybliżeniu 1x (stopnie, tyle co kamera za wozem).
 @export var reference_fov_deg := 70.0
 
 ## Nazwa amunicji pokazywana na ekranie (strzelanie dojdzie w kolejnym etapie).
 @export var ammo_name := "APFSDS"
+## Ile sekund trwa "zacięcie" obrazu po przełączeniu termowizji.
+@export var thermal_switch_glitch_time := 0.35
 
 var _active := false
 var _holding := false
 var _offset := Vector2.ZERO
-var _zoom := 4.0
+var _zoom_index := 0
 var _thermal := false
+## Siła "zacięcia" obrazu: 1 tuż po przełączeniu termowizji, potem spada do 0.
+var _glitch := 0.0
 var _thermal_environment := _make_thermal_environment()
 
 @onready var _screen: ColorRect = $Screen
@@ -45,7 +46,6 @@ var _thermal_environment := _make_thermal_environment()
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
-	_zoom = min_zoom
 	_apply_thermal()
 
 
@@ -58,7 +58,7 @@ func is_thermal() -> bool:
 
 
 func get_zoom() -> float:
-	return _zoom
+	return zoom_levels[_zoom_index] if not zoom_levels.is_empty() else 1.0
 
 
 ## Pole widzenia kamery dla danego przybliżenia.
@@ -75,6 +75,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("toggle_thermal"):
 		_thermal = not _thermal
+		_glitch = 1.0
 		_apply_thermal()
 		get_viewport().set_input_as_handled()
 		return
@@ -87,10 +88,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _holding else Input.MOUSE_MODE_VISIBLE
 			MOUSE_BUTTON_WHEEL_UP:
 				if button.pressed:
-					_zoom = clampf(_zoom + zoom_step, min_zoom, max_zoom)
+					_zoom_index = mini(_zoom_index + 1, zoom_levels.size() - 1)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if button.pressed:
-					_zoom = clampf(_zoom - zoom_step, min_zoom, max_zoom)
+					_zoom_index = maxi(_zoom_index - 1, 0)
 		get_viewport().set_input_as_handled()
 		return
 	var motion := event as InputEventMouseMotion
@@ -112,12 +113,14 @@ func _process(delta: float) -> void:
 	var amount := _offset.length() / fine_aim_range_px
 	turret.fine_aim = _offset.normalized() * pow(amount, fine_aim_curve) if amount > 0.0 else Vector2.ZERO
 	var camera := turret.sight_camera
-	camera.fov = lerpf(camera.fov, fov_for_zoom(_zoom), 1.0 - exp(-12.0 * delta))
+	camera.fov = lerpf(camera.fov, fov_for_zoom(get_zoom()), 1.0 - exp(-12.0 * delta))
+	_glitch = maxf(0.0, _glitch - delta / maxf(thermal_switch_glitch_time, 0.01))
+	(_screen.material as ShaderMaterial).set_shader_parameter(&"glitch", _glitch)
 
 	var rect := _display.screen_rect()
 	_screen.position = rect.position
 	_screen.size = rect.size
-	_display.zoom = _zoom
+	_display.zoom = get_zoom()
 	_display.thermal = _thermal
 	_display.stabilized = turret.stabilizer_enabled
 	_display.ammo = ammo_name
@@ -139,7 +142,7 @@ func _set_active(on: bool) -> void:
 		if turret.sight_camera:
 			turret.sight_camera.current = on
 			if on:
-				turret.sight_camera.fov = fov_for_zoom(_zoom)
+				turret.sight_camera.fov = fov_for_zoom(get_zoom())
 	if chase_camera:
 		chase_camera.current = not on
 		chase_camera.set("input_enabled", not on)
