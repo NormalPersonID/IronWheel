@@ -34,7 +34,7 @@ Działo ma stabilizację dwuosiową: trzyma kierunek, gdy kadłub skręca albo b
 
 ## Wieża
 
-W Blenderze `Turret 2` (górna część z działem) musi być dzieckiem `Turret 1` (dolna część), a każda część wieży dzieckiem jednej z nich. Szybkości, kąty działa i stabilizację zmienisz w Godocie: otwórz `scenes/tank.tscn`, kliknij węzeł **Turret** i zmieniaj wartości w panelu **Inspector** (np. **Kąty działa → Max Elevation Deg**).
+Niczego nie trzeba łączyć w Blenderze: przy starcie gra sama przypina do dolnej części wieży (`Turret 1`) i do górnej z działem (`Turret 2`) wszystko, co ich dotyka. Środki (origin) `Turret 1` i `Turret 2` muszą leżeć na osiach obrotu (w obecnym modelu tak jest). Szybkości, kąty działa i stabilizację zmienisz w Godocie: otwórz `scenes/tank.tscn`, kliknij węzeł **Turret** i zmieniaj wartości w panelu **Inspector** (np. **Kąty działa → Max Elevation Deg**).
 
 ## Jak uruchomić (Windows)
 
@@ -99,6 +99,7 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `scripts/chase_camera.gd` | kamera za wozem |
 | `scripts/hud.gd` | licznik prędkości |
 | `scripts/turret.gd` | wieża, działo i stabilizacja |
+| `scripts/turret_grouping.gd` | samo przypinanie części do wieży |
 | `scripts/gunner_sight.gd` | celownik działonowego |
 | `scripts/vehicle_paint.gd` | malowanie części, które nie mają koloru z Blendera |
 | `materials/` | materiały (kolory) wozu |

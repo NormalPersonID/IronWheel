@@ -42,6 +42,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scripts/chase_camera.gd` | kamera za wozem, obracana myszą |
 | `scripts/vehicle_paint.gd` | malowanie części, które nie mają materiału z Blendera |
 | `scripts/hud.gd` | licznik prędkości |
+| `scripts/turret.gd`, `scripts/turret_grouping.gd`, `scripts/gunner_sight.gd` | wieża, samo przypinanie części do wieży, celownik (etap 4) |
 | `materials/*.tres`, `shaders/*.gdshader` | materiały gry (pancerz, koło, termowizja, ...), siatka ziemi |
 | `tests/*.tscn` + `.gd` | automatyczne testy uruchamiane bez okna |
 | `tools/run_tests.sh` | uruchamia wszystkie testy, sam pobiera Godota 4.8 |
