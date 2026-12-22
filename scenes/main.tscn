@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/test_track.tscn" id="1_track"]
+[ext_resource type="PackedScene" path="res://scenes/tank.tscn" id="2_tank"]
+[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="4_hud"]
+
+[node name="Main" type="Node3D"]
+
+[node name="TestTrack" parent="." instance=ExtResource("1_track")]
+
+[node name="Tank" parent="." instance=ExtResource("2_tank")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="ChaseCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
+physics_interpolation_mode = 2
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 5.5, -13)
+fov = 70.0
+script = ExtResource("3_camera")
+target = NodePath("../Tank")
+
+[node name="HUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("tank")]
+script = ExtResource("4_hud")
+tank = NodePath("../Tank")
+
+[node name="Speed" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 16.0
+offset_right = 324.0
+offset_bottom = 76.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 40
+text = "0 km/h"
+
+[node name="Controls" type="Label" parent="HUD"]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -56.0
+offset_right = 1024.0
+offset_bottom = -16.0
+grow_vertical = 0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 22
+text = "W/S: jazda    A/D: skręt    Spacja: hamulec    R: postaw wóz na koła"

@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/tank.gd" id="1_tank"]
+[ext_resource type="PackedScene" path="res://models/Czolg_1.glb" id="2_model"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
+size = Vector3(3.3, 1.4, 7.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_turret"]
+size = Vector3(2.3, 1.15, 3.45)
+
+[node name="Tank" type="RigidBody3D"]
+mass = 33000.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.4, 0)
+inertia = Vector3(162000, 183000, 43000)
+can_sleep = false
+linear_damp_mode = 1
+angular_damp_mode = 1
+script = ExtResource("1_tank")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="HullCollision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0.08)
+shape = SubResource("BoxShape3D_hull")
+
+[node name="TurretCollision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.865, -0.165)
+shape = SubResource("BoxShape3D_turret")
