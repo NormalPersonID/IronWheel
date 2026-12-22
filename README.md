@@ -7,7 +7,7 @@ Gra o kołowych wozach bojowych, które projektujesz w Blenderze. Silnik: **Godo
 - Jazda wozem 8x8 z napędem na wszystkie koła: 33 t, 550 kW (ok. 750 KM), do 95 km/h do przodu i 40 km/h do tyłu.
 - Skręt burtowy jak w AMX-10RC: żadne koło nie skręca, wóz obraca się różnicą prędkości lewej i prawej burty. Na postoju obraca się w miejscu (ok. 30°/s).
 - Każde z 8 kół ma własną sprężynę i amortyzator. Koła podnoszą się o 15 cm i opadają o 20 cm względem pozycji z modelu, i kręcą się zgodnie z jazdą.
-- Kamera jedzie za wozem.
+- Kamera jedzie za wozem. Myszą można ją obracać wokół wozu i przybliżać (np. żeby obejrzeć pracę kół z bliska).
 - Mapa testowa: progi, kłody, kamienie, rampa z platformą, skocznia, podjazd 22° i zbocze 15°.
 
 ## Sterowanie
@@ -19,6 +19,9 @@ Gra o kołowych wozach bojowych, które projektujesz w Blenderze. Silnik: **Godo
 | A / D | skręt w lewo / w prawo, na postoju obrót w miejscu |
 | Spacja | hamulec |
 | R | postawienie wozu na koła (gdy się przewróci) |
+| prawy przycisk myszy + ruch myszą | obrót kamery wokół wozu |
+| kółko myszy | przybliżenie / oddalenie kamery |
+| C | kamera wraca za wóz |
 
 Strzałki są zarezerwowane dla wieży (następny etap).
 
@@ -29,9 +32,13 @@ Strzałki są zarezerwowane dla wieży (następny etap).
 3. W oknie Godota kliknij **Import**, wskaż plik `project.godot` w rozpakowanym folderze i kliknij **Import** (lub **Import & Edit**).
 4. Gdy otworzy się edytor, naciśnij **F5** albo trójkąt ▶ w prawym górnym rogu.
 
+## Pobieranie nowych zmian (GitHub Desktop)
+
+Projekt jest sklonowany przez GitHub Desktop. Żeby pobrać nowe zmiany: w GitHub Desktop kliknij **Fetch origin**, a potem **Pull origin**. Godot sam zauważy zmienione pliki. Jeśli zapyta o ponowne wczytanie, wybierz **Reload**.
+
 ## Jak podmienić model czołgu
 
-Model leży w `models/Czolg_1.glb`. Żeby go zaktualizować: na GitHubie wejdź do folderu `models`, kliknij **Add file → Upload files**, przeciągnij nowy plik o tej samej nazwie i kliknij **Commit changes**.
+Model leży w `models/Czolg_1.glb`. Żeby go zaktualizować: wyeksportuj z Blendera nowy plik o tej samej nazwie prosto do folderu `models` w projekcie (zastąp stary). W GitHub Desktop wpisz krótki opis w polu **Summary** (np. „Nowy model”), kliknij **Commit**, a potem **Push origin**.
 
 Gra szuka w modelu obiektów o tych nazwach:
 
@@ -56,9 +63,11 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `scenes/tank.tscn` | wóz (model + fizyka) |
 | `scenes/test_track.tscn` | mapa testowa |
 | `tests/drive_test.gd` | automatyczny test jazdy (dla programisty) |
+| `tests/camera_test.gd` | automatyczny test kamery (dla programisty) |
 
-Test jazdy uruchamia się bez okna:
+Testy uruchamia się bez okna:
 
 ```
 godot --headless --path . --fixed-fps 120 res://tests/drive_test.tscn
+godot --headless --path . --fixed-fps 60 res://tests/camera_test.tscn
 ```
