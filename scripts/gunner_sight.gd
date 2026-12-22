@@ -5,8 +5,8 @@ extends Control
 ## - strzałki obracają wieżę jak zwykle,
 ## - prawy przycisk myszy: precyzyjne celowanie (im dalej odsuniesz mysz, tym szybciej, ale powoli),
 ## - kółko myszy: przybliżenie (domyślnie 2x-20x),
-## - N: termowizja (zielony obraz, ciepłe obiekty świecą). Przełączenie daje krótkie
-##   "zacięcie" obrazu, jak przy zmianie kamery w FNAF.
+## - N: termowizja (zielony obraz, ciepłe obiekty świecą). Przełączenie trwa ok. 1 s:
+##   obraz płynnie znika w zakłóceniach, przełącza się i płynnie wraca (jak w FNAF).
 
 ## Wieża, którą steruje celownik.
 @export var turret: Turret
@@ -27,16 +27,21 @@ extends Control
 
 ## Nazwa amunicji pokazywana na ekranie (strzelanie dojdzie w kolejnym etapie).
 @export var ammo_name := "APFSDS"
-## Ile sekund trwa "zacięcie" obrazu po przełączeniu termowizji.
-@export var thermal_switch_glitch_time := 0.35
+## Ile sekund trwa całe przełączenie termowizji (zakłócenia narastają, trzymają, znikają).
+@export var thermal_switch_time := 1.0
+## Część czasu przełączenia, w której zakłócenia narastają. Na jej końcu obraz się przełącza.
+@export var thermal_switch_fade_in := 0.25
+## Część czasu przełączenia, od której zakłócenia znikają.
+@export var thermal_switch_fade_out := 0.6
 
 var _active := false
 var _holding := false
 var _offset := Vector2.ZERO
 var _zoom_index := 0
 var _thermal := false
-## Siła "zacięcia" obrazu: 1 tuż po przełączeniu termowizji, potem spada do 0.
-var _glitch := 0.0
+## Termowizja, na którą trwa przełączanie, i czas od jego początku (-1 = nic się nie dzieje).
+var _thermal_target := false
+var _switch_elapsed := -1.0
 var _thermal_environment := _make_thermal_environment()
 
 @onready var _screen: ColorRect = $Screen
@@ -74,9 +79,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _active:
 		return
 	if event.is_action_pressed("toggle_thermal"):
-		_thermal = not _thermal
-		_glitch = 1.0
-		_apply_thermal()
+		if _switch_elapsed < 0.0:
+			_thermal_target = not _thermal
+			_switch_elapsed = 0.0
 		get_viewport().set_input_as_handled()
 		return
 	var button := event as InputEventMouseButton
@@ -114,8 +119,7 @@ func _process(delta: float) -> void:
 	turret.fine_aim = _offset.normalized() * pow(amount, fine_aim_curve) if amount > 0.0 else Vector2.ZERO
 	var camera := turret.sight_camera
 	camera.fov = lerpf(camera.fov, fov_for_zoom(get_zoom()), 1.0 - exp(-12.0 * delta))
-	_glitch = maxf(0.0, _glitch - delta / maxf(thermal_switch_glitch_time, 0.01))
-	(_screen.material as ShaderMaterial).set_shader_parameter(&"glitch", _glitch)
+	(_screen.material as ShaderMaterial).set_shader_parameter(&"glitch", _update_thermal_switch(delta))
 
 	var rect := _display.screen_rect()
 	_screen.position = rect.position
@@ -131,7 +135,26 @@ func _process(delta: float) -> void:
 	_display.queue_redraw()
 
 
+## Prowadzi przełączanie termowizji i zwraca siłę zakłóceń (0..1).
+func _update_thermal_switch(delta: float) -> float:
+	if _switch_elapsed < 0.0:
+		return 0.0
+	_switch_elapsed += delta
+	var t := _switch_elapsed / maxf(thermal_switch_time, 0.01)
+	if t >= thermal_switch_fade_in and _thermal != _thermal_target:
+		_thermal = _thermal_target
+		_apply_thermal()
+	if t >= 1.0:
+		_switch_elapsed = -1.0
+		return 0.0
+	return smoothstep(0.0, thermal_switch_fade_in, t) * (1.0 - smoothstep(thermal_switch_fade_out, 1.0, t))
+
+
 func _set_active(on: bool) -> void:
+	if _switch_elapsed >= 0.0:
+		_thermal = _thermal_target
+		_switch_elapsed = -1.0
+		(_screen.material as ShaderMaterial).set_shader_parameter(&"glitch", 0.0)
 	_active = on
 	visible = on
 	_holding = false

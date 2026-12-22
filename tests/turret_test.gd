@@ -122,16 +122,21 @@ func _run() -> void:
 	thermal.action = &"toggle_thermal"
 	thermal.pressed = true
 	Input.parse_input_event(thermal)
-	await _wait(0.1)
 	var screen_material: ShaderMaterial = main.get_node("HUD/GunnerSight/Screen").material
-	var glitch_start: float = screen_material.get_shader_parameter("glitch")
-	await _wait(0.5)
+	await _wait(0.1)
+	var glitch_rising: float = screen_material.get_shader_parameter("glitch")
+	await _wait(0.35)
+	var glitch_peak: float = screen_material.get_shader_parameter("glitch")
+	var switched_at_peak: bool = sight.is_thermal()
+	await _wait(0.7)
 	var glitch_end: float = screen_material.get_shader_parameter("glitch")
-	print("== Zacięcie obrazu po przełączeniu: %.2f po 0,1 s, %.2f po 0,6 s" % [glitch_start, glitch_end])
-	_check(glitch_start > 0.3 and glitch_end == 0.0, "brak zacięcia obrazu przy przełączaniu termowizji")
+	print("== Zakłócenia przy przełączaniu: %.2f po 0,1 s, %.2f po 0,45 s (przełączone: %s), %.2f po 1,15 s"
+			% [glitch_rising, glitch_peak, switched_at_peak, glitch_end])
+	_check(glitch_rising > 0.05 and glitch_rising < glitch_peak and glitch_peak > 0.9 and switched_at_peak
+			and glitch_end == 0.0, "przełączanie termowizji bez płynnych zakłóceń")
 	var thermal_on: bool = sight.is_thermal() and turret.sight_camera.environment != null
 	Input.parse_input_event(thermal)
-	await _wait(0.1)
+	await _wait(1.2)
 	var thermal_off: bool = not sight.is_thermal() and turret.sight_camera.environment == null
 	print("== N: termowizja włącza się: %s, wyłącza się: %s" % [thermal_on, thermal_off])
 	_check(thermal_on and thermal_off, "przełączanie termowizji nie działa")
