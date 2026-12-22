@@ -8,6 +8,9 @@ extends Node
 ## 2. Każdy inny materiał z Blendera zostaje bez zmian, z kolorem i teksturami z Blendera.
 ## 3. Część bez materiału w Blenderze dostaje kolor według nazwy części (PART_RULES),
 ##    a jeśli żadna reguła nie pasuje, "Pancerz". Dzięki temu nic nie zostaje białe.
+##    Jeśli w Blenderze jest materiał o takiej nazwie (np. "Pancerz" na kadłubie),
+##    niepomalowane części dostają właśnie ten materiał, więc kolory się zgadzają.
+##    Koła bez materiału dostają felgę w kolorze "Pancerz" i oponę w kolorze "Guma".
 
 ## Materiały z gry używane dla części bez materiału z Blendera.
 const LIBRARY := {
@@ -42,13 +45,43 @@ const SPECIAL_MATERIALS := ["termowizja", "kolo"]
 ## Model wozu do pomalowania.
 @export var model: Node3D
 
+## Materiały dla części bez materiału: z Blendera, jeśli są tam o tej nazwie, inaczej z gry.
+var _palette := {}
+
 
 func _ready() -> void:
 	if model == null:
 		push_error("VehiclePaint: nie ustawiono modelu do pomalowania.")
 		return
-	for node in model.find_children("*", "MeshInstance3D", true, false):
+	var parts := model.find_children("*", "MeshInstance3D", true, false)
+	_build_palette(parts)
+	for node in parts:
 		_paint(node as MeshInstance3D)
+
+
+func _build_palette(parts: Array[Node]) -> void:
+	_palette = LIBRARY.duplicate()
+	var from_blender := {}
+	for node in parts:
+		var mesh := (node as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for surface in mesh.get_surface_count():
+			var material := mesh.surface_get_material(surface)
+			if material == null or _is_placeholder(material, mesh):
+				continue
+			var key := _normalize(material.resource_name)
+			if LIBRARY.has(key) and not key in SPECIAL_MATERIALS and not from_blender.has(key):
+				from_blender[key] = material
+	_palette.merge(from_blender, true)
+
+	var wheel := (LIBRARY["kolo"] as ShaderMaterial).duplicate() as ShaderMaterial
+	if from_blender.get("pancerz") is BaseMaterial3D:
+		wheel.set_shader_parameter("rim_color", (from_blender["pancerz"] as BaseMaterial3D).albedo_color)
+	if from_blender.get("guma") is BaseMaterial3D:
+		wheel.set_shader_parameter("tyre_color", (from_blender["guma"] as BaseMaterial3D).albedo_color)
+	if from_blender.has("pancerz") or from_blender.has("guma"):
+		_palette["kolo"] = wheel
 
 
 func _paint(part: MeshInstance3D) -> void:
@@ -59,7 +92,7 @@ func _paint(part: MeshInstance3D) -> void:
 		var original := part.mesh.surface_get_material(surface)
 		var key := _normalize(original.resource_name) if original else ""
 		if key in SPECIAL_MATERIALS:
-			part.set_surface_override_material(surface, LIBRARY[key])
+			part.set_surface_override_material(surface, _palette[key])
 		elif original == null or _is_placeholder(original, part.mesh):
 			part.set_surface_override_material(surface, by_name)
 		# W pozostałych przypadkach zostaje materiał z Blendera.
@@ -68,8 +101,8 @@ func _paint(part: MeshInstance3D) -> void:
 func _material_for_part(part_name: String) -> Material:
 	for rule in PART_RULES:
 		if part_name.begins_with(rule[0]):
-			return LIBRARY[rule[1]]
-	return LIBRARY[DEFAULT_MATERIAL]
+			return _palette[rule[1]]
+	return _palette[DEFAULT_MATERIAL]
 
 
 ## Czy to zastępczy materiał, który Godot tworzy dla części bez materiału w Blenderze:

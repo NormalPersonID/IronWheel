@@ -60,6 +60,31 @@ func _ready() -> void:
 	if results[2] != VehiclePaint.LIBRARY["pancerz"]:
 		_fail("część bez materiału nie dostała koloru według nazwy")
 
+	# Kolor "Pancerz" z Blendera trafia też na niepomalowane części i na felgi kół.
+	var painted_model := Node3D.new()
+	var green := StandardMaterial3D.new()
+	green.resource_name = "Pancerz"
+	green.albedo_color = Color(0.29, 0.33, 0.13)
+	var hull := _test_part("Hull", "Czolg_1_Cube", "Cube_1", green)
+	var turret := _test_part("Turret 1", "Czolg_1_Cube_002", "Cube_002_1", null)
+	var wheel := _test_part("Kolo L 1", "Czolg_1_Cylinder", "Cylinder_1", null)
+	for test_part in [hull, turret, wheel]:
+		painted_model.add_child(test_part)
+	var painter2 := VehiclePaint.new()
+	painter2.model = painted_model
+	add_child(painted_model)
+	painted_model.add_child(painter2)
+	var wheel_material := wheel.get_active_material(0) as ShaderMaterial
+	print("  Pancerz z Blendera: kadłub -> %s, wieża bez materiału -> %s, felga -> %s"
+			% [hull.get_active_material(0).resource_name, turret.get_active_material(0).resource_name,
+			wheel_material.get_shader_parameter("rim_color")])
+	if turret.get_active_material(0) != green:
+		_fail("niepomalowana wieża nie dostała koloru Pancerz z Blendera")
+	if wheel_material == null or wheel_material.get_shader_parameter("rim_color") != green.albedo_color:
+		_fail("felga nie dostała koloru Pancerz z Blendera")
+	if VehiclePaint.LIBRARY["kolo"].get_shader_parameter("rim_color") == green.albedo_color:
+		_fail("zmiana koloru felgi zepsuła wspólny materiał koła")
+
 	print("")
 	print("RESULT: ", "PASS" if failures.is_empty() else "FAIL (%d)" % failures.size())
 	for failure in failures:
@@ -70,3 +95,18 @@ func _ready() -> void:
 func _fail(message: String) -> void:
 	failures.append(message)
 	print("    !! ", message)
+
+
+## Część z jedną grupą ścian. Bez materiału = biały materiał zastępczy, jak po imporcie z Blendera.
+func _test_part(part_name: String, mesh_name: String, placeholder_name: String, material: Material) -> MeshInstance3D:
+	var mesh := ArrayMesh.new()
+	mesh.resource_name = mesh_name
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+	if material == null:
+		material = StandardMaterial3D.new()
+		material.resource_name = placeholder_name
+	mesh.surface_set_material(0, material)
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	part.mesh = mesh
+	return part

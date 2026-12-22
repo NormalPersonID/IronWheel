@@ -64,6 +64,17 @@ Części, które w Blenderze nie mają żadnego materiału, gra maluje sama wed�
 | `Swiatlo` | szkło |
 | wszystko inne | oliwkowy pancerz |
 
+Jeśli w Blenderze nazwiesz materiał jak w tabeli poniżej, niepomalowane części tego typu dostaną ten sam materiał. Wystarczy np. pomalować sam kadłub materiałem **Pancerz**, a wieża, lufa, włazy i felgi kół dostaną ten sam kolor.
+
+| Nazwa materiału w Blenderze | Gdzie trafia sama |
+|---|---|
+| **Pancerz** | wszystkie części spoza listy niżej + felgi kół |
+| **Guma** | opony kół |
+| **Metal** | zawieszenie, granaty dymne, stacja meteo, chłodnice, haki |
+| **Czarny** | anteny, czujniki laseru, dalmierz |
+| **Szklo** | światła przednie |
+| **Czerwony** | światła tylne |
+
 Materiał z Blendera o nazwie **Termowizja** gra zamienia na swoje szkło kamery termowizyjnej (ciemne, lustrzane, z fioletowo-zielonym połyskiem). Tego efektu nie da się przenieść z Blendera.
 
 ## Ustawienia jazdy
