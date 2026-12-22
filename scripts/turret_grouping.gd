@@ -6,7 +6,8 @@ extends RefCounted
 ## prowadzi najkrótszy łańcuch stykających się części. Styk sprawdza silnik fizyki: otoczka
 ## wypukła części, powiększona o mały margines, kontra dokładne kształty (trimesh) pozostałych.
 ## Części, które niczego nie dotykają, są sprawdzane ponownie z większym marginesem.
-## Części, które już są dziećmi wieży w Blenderze, zostają bez zmian.
+## Części, które już są dziećmi wieży w Blenderze, zostają bez zmian i same też służą
+## za "zaczep" dla pozostałych (np. granat w rurze połączonej z wieżą w Blenderze).
 
 enum Group { HULL, LOWER, UPPER }
 
@@ -27,47 +28,71 @@ static var _cache := {}
 func apply(model: Node3D, hull: Node3D, lower: Node3D, upper: Node3D, hull_prefixes: PackedStringArray) -> void:
 	if not lower.is_ancestor_of(upper):
 		upper.reparent(lower, true)
-	var parts: Array[MeshInstance3D] = []
-	for child in model.get_children():
-		if child is MeshInstance3D and child != hull and child != lower and child != upper and child.mesh:
-			parts.append(child)
+	var meshes: Array[MeshInstance3D] = []
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		if (node as MeshInstance3D).mesh:
+			meshes.append(node)
 	var key := model.scene_file_path
 	if key.is_empty() or not _cache.has(key):
-		var groups := await _compute(model, hull, lower, upper, parts, hull_prefixes)
+		var groups := await _compute(model, hull, lower, upper, meshes, hull_prefixes)
 		if key.is_empty():
-			_move(parts, groups, lower, upper)
+			_move(model, meshes, groups, lower, upper)
 			return
 		_cache[key] = groups
-	_move(parts, _cache[key], lower, upper)
+	_move(model, meshes, _cache[key], lower, upper)
 
 
-func _move(parts: Array[MeshInstance3D], groups: Dictionary, lower: Node3D, upper: Node3D) -> void:
-	for part in parts:
-		match groups.get(String(part.name), Group.HULL):
+## Grupa wynikająca z hierarchii z Blendera albo -1, jeśli część jest "luźna".
+static func _fixed_group(part: Node, hull: Node, lower: Node, upper: Node, hull_prefixes: PackedStringArray) -> int:
+	if part == upper or upper.is_ancestor_of(part):
+		return Group.UPPER
+	if part == lower or lower.is_ancestor_of(part):
+		return Group.LOWER
+	if hull and (part == hull or hull.is_ancestor_of(part)):
+		return Group.HULL
+	var lower_name := String(part.name).to_lower()
+	for prefix in hull_prefixes:
+		if lower_name.begins_with(prefix):
+			return Group.HULL
+	return -1
+
+
+func _move(model: Node3D, meshes: Array[MeshInstance3D], groups: Dictionary, lower: Node3D, upper: Node3D) -> void:
+	var counts := [0, 0]
+	for part in meshes:
+		if lower.is_ancestor_of(part) or part == lower:
+			continue
+		var group: int = groups.get(String(part.name), Group.HULL)
+		# Część jedzie z rodzicem, jeśli ten też trafia do tej samej grupy (zostaje hierarchia z Blendera).
+		var parent := part.get_parent()
+		var follows_parent := false
+		while parent != model and parent != null:
+			if groups.get(String(parent.name), -1) == group:
+				follows_parent = true
+			parent = parent.get_parent()
+		if follows_parent:
+			continue
+		match group:
 			Group.LOWER:
 				part.reparent(lower, true)
 				part.reset_physics_interpolation()
+				counts[0] += 1
 			Group.UPPER:
 				part.reparent(upper, true)
 				part.reset_physics_interpolation()
+				counts[1] += 1
+	print("Wieża: przypięto automatycznie %d części do górnej (z działem) i %d do dolnej." % [counts[1], counts[0]])
 
 
 func _compute(model: Node3D, hull: Node3D, lower: Node3D, upper: Node3D,
-		parts: Array[MeshInstance3D], hull_prefixes: PackedStringArray) -> Dictionary:
+		meshes: Array[MeshInstance3D], hull_prefixes: PackedStringArray) -> Dictionary:
 	var group := {}
 	var steps := {}
-	for body in [[hull, Group.HULL], [lower, Group.LOWER], [upper, Group.UPPER]]:
-		if body[0] is MeshInstance3D:
-			group[body[0]] = body[1]
-			steps[body[0]] = 0
 	var open: Array[MeshInstance3D] = []
-	for part in parts:
-		var lower_name := String(part.name).to_lower()
-		var fixed := false
-		for prefix in hull_prefixes:
-			fixed = fixed or lower_name.begins_with(prefix)
-		if fixed:
-			group[part] = Group.HULL
+	for part in meshes:
+		var fixed := _fixed_group(part, hull, lower, upper, hull_prefixes)
+		if fixed >= 0:
+			group[part] = fixed
 			steps[part] = 0
 		else:
 			open.append(part)
@@ -76,10 +101,7 @@ func _compute(model: Node3D, hull: Node3D, lower: Node3D, upper: Node3D,
 	var space := model.get_world_3d().space
 	var bodies := {}
 	var shapes: Array[Shape3D] = []
-	var nodes: Array = []
-	nodes.append_array(parts)
-	nodes.append_array([hull, lower, upper])
-	for node in nodes:
+	for node in meshes:
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
@@ -141,10 +163,36 @@ func _compute(model: Node3D, hull: Node3D, lower: Node3D, upper: Node3D,
 	for rid in bodies:
 		PhysicsServer3D.free_rid(rid)
 	shapes.clear()
+	_floating_parts_rule(model, hull, lower, upper, open, group)
 	var result := {}
-	for part in parts:
+	for part in meshes:
 		result[String(part.name)] = group.get(part, Group.HULL)
 	return result
+
+
+## Zabezpieczenie: luźna część, która niczego nie dotyka, a wisi nad kadłubem w zasięgu wieży,
+## należy do wieży (górnej, jeśli jest na wysokości górnej części, inaczej dolnej).
+func _floating_parts_rule(model: Node3D, hull: Node3D, lower: Node3D, upper: Node3D,
+		leftovers: Array[MeshInstance3D], group: Dictionary) -> void:
+	if hull == null or not (hull is MeshInstance3D) or not (upper is MeshInstance3D):
+		return
+	var hull_top := _box_in_model(model, hull as MeshInstance3D).end.y
+	var upper_box := _box_in_model(model, upper as MeshInstance3D)
+	var axis := model.global_transform.affine_inverse() * lower.global_position
+	var reach := 0.0
+	for corner in [Vector2(upper_box.position.x, upper_box.position.z), Vector2(upper_box.end.x, upper_box.position.z),
+			Vector2(upper_box.position.x, upper_box.end.z), Vector2(upper_box.end.x, upper_box.end.z)]:
+		reach = maxf(reach, corner.distance_to(Vector2(axis.x, axis.z)))
+	for part in leftovers:
+		var box := _box_in_model(model, part)
+		var closest := Vector2(clampf(axis.x, box.position.x, box.end.x), clampf(axis.z, box.position.z, box.end.z))
+		if box.position.y > hull_top + 0.05 and closest.distance_to(Vector2(axis.x, axis.z)) < reach + 0.3:
+			group[part] = Group.UPPER if box.position.y >= upper_box.position.y - 0.05 else Group.LOWER
+
+
+## Prostopadłościan otaczający część, w układzie modelu.
+static func _box_in_model(model: Node3D, part: MeshInstance3D) -> AABB:
+	return model.global_transform.affine_inverse() * part.global_transform * part.mesh.get_aabb()
 
 
 ## Położenie części względem modelu, przeniesione w miejsce robocze pod mapą.

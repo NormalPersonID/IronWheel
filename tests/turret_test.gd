@@ -5,6 +5,7 @@ extends Node
 ##   godot --headless --path . --fixed-fps 120 res://tests/turret_test.tscn
 
 const MAIN := preload("res://scenes/main.tscn")
+const TANK := preload("res://scenes/tank.tscn")
 const TICKS := 120
 
 var failures: Array[String] = []
@@ -104,6 +105,8 @@ func _run() -> void:
 	var chase: Camera3D = main.get_node("ChaseCamera")
 	_check(chase.current and not sight.visible, "drugie X nie wraca do kamery za wozem")
 
+	await _test_partial_blender_hierarchy()
+
 	print("")
 	print("RESULT: ", "PASS" if failures.is_empty() else "FAIL (%d)" % failures.size())
 	for failure in failures:
@@ -120,3 +123,53 @@ func _check(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
 		print("    !! ", message)
+
+
+
+## Część wieży połączona w Blenderze, reszta luźna: luźne części mają się przypiąć do tych połączonych.
+func _test_partial_blender_hierarchy() -> void:
+	TurretGrouping._cache.clear()
+	var tank2 := TANK.instantiate()
+	var model: Node3D = tank2.get_node("Model")
+	_reparent_in_model(model, "Turret 2", "Turret 1")
+	for part_name in ["Lufa", "Przeciwwybuchowa klapa", "Klapa na wiezy 2", "Czujniki laseru"]:
+		_reparent_in_model(model, part_name, "Turret 2")
+	_reparent_in_model(model, "Granat Dymny_037", "Montowanie Granatow dymnych_013")
+	tank2.position = Vector3(60, 1, -300)
+	add_child(tank2)
+	await _wait(1.0)
+	var upper := model.find_child("Turret 2", true, false)
+	var mount := model.find_child("Montowanie Granatow dymnych_013", true, false)
+	var ok := true
+	for part_name in ["Montowanie Granatow dymnych_012", "Montowanie Granatow dymnych_013", "Montowanie Granatow dymnych_014",
+			"Oslona Granatu Dymnego_034", "Granat Dymny_035", "Granat Dymny_050", "Montowanie Granatow dymnych_001"]:
+		var part := model.find_child(part_name, true, false)
+		if not upper.is_ancestor_of(part):
+			ok = false
+			_check(false, "część połączona częściowo w Blenderze: %s nie jedzie z górną wieżą" % part_name)
+	var grenade := model.find_child("Granat Dymny_037", true, false)
+	_check(grenade.get_parent() == mount, "granat połączony w Blenderze z wyrzutnią stracił rodzica")
+	var hull_grenade := model.find_child("Granat Dymny_030", true, false)
+	_check(not upper.is_ancestor_of(hull_grenade), "granat z kadłuba trafił na wieżę")
+	print("== Model częściowo połączony w Blenderze: górne wyrzutnie granatów na wieży: %s" % ok)
+	tank2.queue_free()
+
+
+## Przenosi część pod innego rodzica w modelu, zachowując jej położenie (jak Ctrl+P w Blenderze).
+func _reparent_in_model(model: Node3D, part_name: String, parent_name: String) -> void:
+	var part: Node3D = model.find_child(part_name, true, false)
+	var parent: Node3D = model.find_child(parent_name, true, false)
+	var world := _in_model(model, part)
+	part.get_parent().remove_child(part)
+	part.owner = null
+	parent.add_child(part)
+	part.transform = _in_model(model, parent).affine_inverse() * world
+
+
+func _in_model(model: Node3D, node: Node3D) -> Transform3D:
+	var result := node.transform
+	var current := node.get_parent() as Node3D
+	while current != model:
+		result = current.transform * result
+		current = current.get_parent() as Node3D
+	return result
