@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://scenes/target_vehicle.tscn" id="2_target"]
 [ext_resource type="Shader" path="res://shaders/ground_grid.gdshader" id="1_7knst"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_c6jrw"]
@@ -457,3 +458,17 @@ transform = Transform3D(-0.4073799, 0, 0.9132588, 0, 1, 0, -0.9132588, 0, -0.407
 use_collision = true
 size = Vector3(1.1592257, 0.22970442, 1.7422959)
 material = SubResource("StandardMaterial3D_at531")
+
+[node name="Targets" type="Node3D" parent="."]
+
+[node name="Target200m" parent="Targets" instance=ExtResource("2_target")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -10, 0, 200)
+
+[node name="Target400m" parent="Targets" instance=ExtResource("2_target")]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 15, 0, 400)
+
+[node name="Target650m" parent="Targets" instance=ExtResource("2_target")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -25, 0, 650)
+
+[node name="Target900m" parent="Targets" instance=ExtResource("2_target")]
+transform = Transform3D(-0.5, 0, 0.866, 0, 1, 0, -0.866, 0, -0.5, 30, 0, 900)

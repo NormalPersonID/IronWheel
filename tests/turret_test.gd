@@ -105,6 +105,44 @@ func _run() -> void:
 	var chase_sees := ((main.get_node("ChaseCamera") as Camera3D).cull_mask & hull_mesh.layers) != 0
 	print("   własny wóz ukryty w celowniku: %s, widoczny z kamery za wozem: %s" % [hidden_in_sight, chase_sees])
 	_check(hidden_in_sight and chase_sees, "własny wóz zasłania widok w celowniku")
+
+	for i in 20:
+		_mouse_button(MOUSE_BUTTON_WHEEL_UP)
+	await _wait(1.5)
+	var fov_max := turret.sight_camera.fov
+	for i in 20:
+		_mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
+	await _wait(1.5)
+	var fov_min := turret.sight_camera.fov
+	print("== Zoom kółkiem: 20x -> pole widzenia %.2f° (oczekiwane %.2f°), 2x -> %.2f° (oczekiwane %.2f°)"
+			% [fov_max, sight.fov_for_zoom(20.0), fov_min, sight.fov_for_zoom(2.0)])
+	_check(absf(fov_max - sight.fov_for_zoom(20.0)) < 0.1 and absf(fov_min - sight.fov_for_zoom(2.0)) < 0.1, "zoom 2x-20x nie działa")
+
+	var thermal := InputEventAction.new()
+	thermal.action = &"toggle_thermal"
+	thermal.pressed = true
+	Input.parse_input_event(thermal)
+	var screen_material: ShaderMaterial = main.get_node("HUD/GunnerSight/Screen").material
+	await _wait(0.1)
+	var glitch_rising: float = screen_material.get_shader_parameter("glitch")
+	await _wait(0.35)
+	var glitch_peak: float = screen_material.get_shader_parameter("glitch")
+	var switched_at_peak: bool = sight.is_thermal()
+	await _wait(0.7)
+	var glitch_end: float = screen_material.get_shader_parameter("glitch")
+	print("== Zakłócenia przy przełączaniu: %.2f po 0,1 s, %.2f po 0,45 s (przełączone: %s), %.2f po 1,15 s"
+			% [glitch_rising, glitch_peak, switched_at_peak, glitch_end])
+	_check(glitch_rising > 0.05 and glitch_rising < glitch_peak and glitch_peak > 0.9 and switched_at_peak
+			and glitch_end == 0.0, "przełączanie termowizji bez płynnych zakłóceń")
+	var thermal_on: bool = sight.is_thermal() and turret.sight_camera.environment != null
+	Input.parse_input_event(thermal)
+	await _wait(1.2)
+	var thermal_off: bool = not sight.is_thermal() and turret.sight_camera.environment == null
+	print("== N: termowizja włącza się: %s, wyłącza się: %s" % [thermal_on, thermal_off])
+	_check(thermal_on and thermal_off, "przełączanie termowizji nie działa")
+	var targets := main.get_node("TestTrack/Targets").get_child_count()
+	print("== Cele z ciepłem na mapie: %d" % targets)
+	_check(targets == 4, "brak celów na mapie")
 	Input.parse_input_event(toggle)
 	await _wait(0.1)
 	var chase: Camera3D = main.get_node("ChaseCamera")
@@ -178,3 +216,10 @@ func _in_model(model: Node3D, node: Node3D) -> Transform3D:
 		result = current.transform * result
 		current = current.get_parent() as Node3D
 	return result
+
+
+func _mouse_button(button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	Input.parse_input_event(event)

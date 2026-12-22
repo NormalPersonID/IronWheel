@@ -42,7 +42,9 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scripts/chase_camera.gd` | kamera za wozem, obracana myszą |
 | `scripts/vehicle_paint.gd` | malowanie części, które nie mają materiału z Blendera |
 | `scripts/hud.gd` | licznik prędkości |
-| `scripts/turret.gd`, `scripts/turret_grouping.gd`, `scripts/gunner_sight.gd` | wieża, samo przypinanie części do wieży, celownik (etap 4) |
+| `scripts/turret.gd`, `scripts/turret_grouping.gd` | wieża i samo przypinanie części do wieży (etap 4) |
+| `scripts/gunner_sight.gd`, `scripts/sight_display.gd` | celownik: logika (zoom, termowizja) i rysowanie ekranu (etap 5) |
+| `scenes/target_vehicle.tscn`, `shaders/heat.gdshader` | cel z ciepłem widocznym w termowizji (etap 5) |
 | `materials/*.tres`, `shaders/*.gdshader` | materiały gry (pancerz, koło, termowizja, ...), siatka ziemi |
 | `tests/*.tscn` + `.gd` | automatyczne testy uruchamiane bez okna |
 | `tools/run_tests.sh` | uruchamia wszystkie testy, sam pobiera Godota 4.8 |
@@ -87,7 +89,8 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 **Akcje klawiszy (`project.godot`):**
 - jazda: `drive_forward` W, `drive_backward` S, `turn_left` A, `turn_right` D, `brake` Spacja, `reset_vehicle` R,
 - kamera: `camera_reset` C,
-- wieża (od etapu 4): `turret_left` ←, `turret_right` →, `gun_up` ↑, `gun_down` ↓, `toggle_sight` X.
+- wieża (od etapu 4): `turret_left` ←, `turret_right` →, `gun_up` ↑, `gun_down` ↓, `toggle_sight` X,
+- celownik (od etapu 5): `toggle_thermal` N; kółko myszy w celowniku zmienia zoom (obsługa w `gunner_sight.gd`, nie w mapie klawiszy).
 
 ## Testy
 

@@ -5,6 +5,11 @@
 [ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_camera"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="4_hud"]
 [ext_resource type="Script" path="res://scripts/gunner_sight.gd" id="5_sight"]
+[ext_resource type="Script" path="res://scripts/sight_display.gd" id="6_display"]
+[ext_resource type="Shader" path="res://shaders/sight_screen.gdshader" id="7_screen"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sight"]
+shader = ExtResource("7_screen")
 
 [node name="Main" type="Node3D"]
 
@@ -47,7 +52,7 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 22
 text = "W/S: jazda    A/D: skręt    Spacja: hamulec    R: postaw wóz na koła    Strzałki: wieża i działo
-Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz    X: celownik"
+Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz    X: celownik (w nim kółko: zoom, N: termowizja)"
 
 [node name="GunnerSight" type="Control" parent="HUD" node_paths=PackedStringArray("turret", "chase_camera")]
 layout_mode = 3
@@ -61,21 +66,17 @@ script = ExtResource("5_sight")
 turret = NodePath("../../Tank/Turret")
 chase_camera = NodePath("../../ChaseCamera")
 
-[node name="Info" type="Label" parent="HUD/GunnerSight"]
+[node name="Screen" type="ColorRect" parent="HUD/GunnerSight"]
+material = SubResource("ShaderMaterial_sight")
+layout_mode = 0
+mouse_filter = 2
+
+[node name="Display" type="Control" parent="HUD/GunnerSight"]
 layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
+anchors_preset = 15
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -450.0
-offset_top = -140.0
-offset_right = 450.0
-offset_bottom = -104.0
 grow_horizontal = 2
-grow_vertical = 0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 20
-horizontal_alignment = 1
-text = "Wieża +0.0°    Działo +0.0°"
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("6_display")
