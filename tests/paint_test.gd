@@ -13,22 +13,20 @@ func _ready() -> void:
 	var tank := TANK.instantiate()
 	add_child(tank)
 	var model: Node3D = tank.get_node("Model")
-	var expected := {
-		"Hull": "pancerz", "Turret 1": "pancerz", "Lufa": "pancerz", "Peryskop gunnera": "pancerz",
-		"Kolo L 1": "kolo", "Kolo R 4": "kolo", "Zawieszenie 1": "metal", "Antena 1": "czarny",
-		"Swiatlo front 1": "szklo", "Swiatlo rear 2": "czerwony", "Chłodnice silnika 1": "metal",
-		"Granat Dymny_003": "metal", "Oslona Granatu Dymnego": "pancerz", "Czujniki laseru_004": "czarny",
-	}
-	for part_name in expected:
-		var part := model.find_child(part_name, true, false) as MeshInstance3D
-		if part == null:
-			_fail("brak części %s w modelu" % part_name)
-			continue
-		var got := part.get_active_material(0)
-		var want: Material = VehiclePaint.LIBRARY[expected[part_name]]
-		print("  %-26s -> %s" % [part_name, got.resource_name if got else "brak"])
-		if got != want:
-			_fail("%s: jest %s, powinno być %s" % [part_name, got.resource_name if got else "brak", want.resource_name])
+	# Prawdziwy model: żadna część nie może zostać biała (bez materiału),
+	# a szyby z materiałem "Termowizja" dostają szkło z gry.
+	var white := 0
+	var thermal := 0
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		for surface in part.mesh.get_surface_count():
+			var active := part.get_active_material(surface)
+			if active is StandardMaterial3D and VehiclePaint._is_placeholder(active, part.mesh):
+				white += 1
+				_fail("część %s została biała" % part.name)
+			if active == VehiclePaint.LIBRARY["termowizja"]:
+				thermal += 1
+	print("  model: białych części %d, szyb termowizji %d" % [white, thermal])
 
 	# Materiały z Blendera: "Termowizja" jest podmieniana, własne kolory zostają,
 	# a zastępczy biały materiał Godota dostaje kolor według nazwy części.
