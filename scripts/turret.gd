@@ -54,8 +54,6 @@ const OWN_VEHICLE_LAYER := 20
 @export_group("Celownik i stabilizacja")
 ## Stabilizacja dwuosiowa: działo trzyma kierunek, gdy kadłub się rusza.
 @export var stabilizer_enabled := true
-## Pole widzenia celownika (stopnie). Mniej = większe przybliżenie.
-@export var sight_fov_deg := 14.0
 
 ## Precyzyjne celowanie: x > 0 w prawo, y > 0 w dół, długość 0..1. Ustawia celownik.
 var fine_aim := Vector2.ZERO
@@ -159,7 +157,7 @@ static func _direction(yaw: float, pitch: float) -> Vector3:
 func _create_sight_camera() -> void:
 	sight_camera = Camera3D.new()
 	sight_camera.name = "GunnerSight"
-	sight_camera.fov = sight_fov_deg
+	sight_camera.fov = 20.0  # Właściwe przybliżenie ustawia GunnerSight (kółko myszy).
 	sight_camera.near = 0.05
 	var own_layer := 1 << (OWN_VEHICLE_LAYER - 1)
 	sight_camera.cull_mask &= ~own_layer

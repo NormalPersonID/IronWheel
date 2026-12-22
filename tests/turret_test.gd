@@ -105,6 +105,33 @@ func _run() -> void:
 	var chase_sees := ((main.get_node("ChaseCamera") as Camera3D).cull_mask & hull_mesh.layers) != 0
 	print("   własny wóz ukryty w celowniku: %s, widoczny z kamery za wozem: %s" % [hidden_in_sight, chase_sees])
 	_check(hidden_in_sight and chase_sees, "własny wóz zasłania widok w celowniku")
+
+	for i in 20:
+		_mouse_button(MOUSE_BUTTON_WHEEL_UP)
+	await _wait(1.5)
+	var fov_max := turret.sight_camera.fov
+	for i in 20:
+		_mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
+	await _wait(1.5)
+	var fov_min := turret.sight_camera.fov
+	print("== Zoom kółkiem: 12x -> pole widzenia %.2f° (oczekiwane %.2f°), 4x -> %.2f° (oczekiwane %.2f°)"
+			% [fov_max, sight.fov_for_zoom(12.0), fov_min, sight.fov_for_zoom(4.0)])
+	_check(absf(fov_max - sight.fov_for_zoom(12.0)) < 0.1 and absf(fov_min - sight.fov_for_zoom(4.0)) < 0.1, "zoom 4x-12x nie działa")
+
+	var thermal := InputEventAction.new()
+	thermal.action = &"toggle_thermal"
+	thermal.pressed = true
+	Input.parse_input_event(thermal)
+	await _wait(0.1)
+	var thermal_on: bool = sight.is_thermal() and turret.sight_camera.environment != null
+	Input.parse_input_event(thermal)
+	await _wait(0.1)
+	var thermal_off: bool = not sight.is_thermal() and turret.sight_camera.environment == null
+	print("== N: termowizja włącza się: %s, wyłącza się: %s" % [thermal_on, thermal_off])
+	_check(thermal_on and thermal_off, "przełączanie termowizji nie działa")
+	var targets := main.get_node("TestTrack/Targets").get_child_count()
+	print("== Cele z ciepłem na mapie: %d" % targets)
+	_check(targets == 4, "brak celów na mapie")
 	Input.parse_input_event(toggle)
 	await _wait(0.1)
 	var chase: Camera3D = main.get_node("ChaseCamera")
@@ -178,3 +205,10 @@ func _in_model(model: Node3D, node: Node3D) -> Transform3D:
 		result = current.transform * result
 		current = current.get_parent() as Node3D
 	return result
+
+
+func _mouse_button(button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	Input.parse_input_event(event)

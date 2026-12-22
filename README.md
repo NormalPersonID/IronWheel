@@ -29,6 +29,8 @@ Agenci AI i programiści: zacznijcie od [AGENTS.md](AGENTS.md) i [docs/ETAPY.md]
 | strzałki ↑ ↓ | podnoszenie i opuszczanie działa (51°/s) |
 | X | celownik działonowego / powrót do kamery za wozem |
 | prawy przycisk myszy w celowniku | precyzyjne celowanie: im dalej odsuniesz mysz, tym szybciej (do 8°/s i 12°/s) |
+| kółko myszy w celowniku | przybliżenie od 4x do 12x |
+| N w celowniku | termowizja (zielony obraz, ciepłe cele świecą) |
 
 Działo ma stabilizację dwuosiową: trzyma kierunek, gdy kadłub skręca albo buja się na nierównościach.
 

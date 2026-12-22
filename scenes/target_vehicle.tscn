@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="Shader" path="res://shaders/heat.gdshader" id="1_heat"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_paint"]
+albedo_color = Color(0.37, 0.35, 0.29, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dark"]
+albedo_color = Color(0.11, 0.11, 0.1, 1)
+roughness = 0.95
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hot"]
+render_priority = 0
+shader = ExtResource("1_heat")
+shader_parameter/heat = 1.3
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_warm"]
+render_priority = 0
+shader = ExtResource("1_heat")
+shader_parameter/heat = 0.7
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mild"]
+render_priority = 0
+shader = ExtResource("1_heat")
+shader_parameter/heat = 0.35
+
+[sub_resource type="BoxMesh" id="BoxMesh_hull"]
+size = Vector3(3.2, 1.3, 6.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_track"]
+size = Vector3(0.6, 0.9, 6.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_turret"]
+size = Vector3(2.4, 0.8, 2.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_engine"]
+size = Vector3(2.6, 0.25, 1.8)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_barrel"]
+top_radius = 0.07
+bottom_radius = 0.09
+height = 4.5
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(3.4, 2.6, 6.6)
+
+[node name="TargetVehicle" type="StaticBody3D"]
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+shape = SubResource("BoxShape3D_body")
+
+[node name="Hull" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+mesh = SubResource("BoxMesh_hull")
+material_override = SubResource("StandardMaterial3D_paint")
+material_overlay = SubResource("ShaderMaterial_mild")
+
+[node name="TrackLeft" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.45, 0)
+mesh = SubResource("BoxMesh_track")
+material_override = SubResource("StandardMaterial3D_dark")
+material_overlay = SubResource("ShaderMaterial_warm")
+
+[node name="TrackRight" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0.45, 0)
+mesh = SubResource("BoxMesh_track")
+material_override = SubResource("StandardMaterial3D_dark")
+material_overlay = SubResource("ShaderMaterial_warm")
+
+[node name="Turret" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0.4)
+mesh = SubResource("BoxMesh_turret")
+material_override = SubResource("StandardMaterial3D_paint")
+material_overlay = SubResource("ShaderMaterial_mild")
+
+[node name="Barrel" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 2.25, 4.05)
+mesh = SubResource("CylinderMesh_barrel")
+material_override = SubResource("StandardMaterial3D_dark")
+material_overlay = SubResource("ShaderMaterial_warm")
+
+[node name="Engine" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.93, -2.2)
+mesh = SubResource("BoxMesh_engine")
+material_override = SubResource("StandardMaterial3D_dark")
+material_overlay = SubResource("ShaderMaterial_hot")
