@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/thermal_glass.gdshader" id="1_6uu33"]
+
+[resource]
+resource_name = "Termowizja"
+render_priority = 0
+shader = ExtResource("1_6uu33")
+shader_parameter/glow = 0.06

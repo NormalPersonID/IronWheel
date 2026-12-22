@@ -8,6 +8,7 @@ Gra o kołowych wozach bojowych, które projektujesz w Blenderze. Silnik: **Godo
 - Skręt burtowy jak w AMX-10RC: żadne koło nie skręca, wóz obraca się różnicą prędkości lewej i prawej burty. Na postoju obraca się w miejscu (ok. 30°/s).
 - Każde z 8 kół ma własną sprężynę i amortyzator. Koła podnoszą się o 15 cm i opadają o 20 cm względem pozycji z modelu, i kręcą się zgodnie z jazdą.
 - Kamera jedzie za wozem. Myszą można ją obracać wokół wozu i przybliżać (np. żeby obejrzeć pracę kół z bliska).
+- Kolory wozu: oliwkowy pancerz, czarne opony z oliwkowymi felgami, ciemne metalowe części, szkło świateł, czerwone światła tylne. Szyby termowizji (fioletowe) po zaznaczeniu ich w Blenderze.
 - Mapa testowa: progi, kłody, kamienie, rampa z platformą, skocznia, podjazd 22° i zbocze 15°.
 
 ## Sterowanie
@@ -48,6 +49,23 @@ Gra szuka w modelu obiektów o tych nazwach:
 
 Przód wozu to oś -Y w Blenderze.
 
+## Kolory
+
+Gra maluje wóz sama, według nazw części w modelu:
+
+| Początek nazwy części | Materiał |
+|---|---|
+| `Kolo` | Kolo (czarna opona, oliwkowa felga) |
+| `Zawieszenie`, `Granat Dymny`, `Stacja Meteo`, `Chlodnic…`, `Haki` | Metal |
+| `Antena`, `Czujniki laseru`, `Dalmierz` | Czarny |
+| `Swiatlo rear` | Czerwony |
+| `Swiatlo` | Szklo |
+| wszystko inne | Pancerz |
+
+Żeby pomalować tylko wybrane ściany (np. szybę peryskopu), nadaj im w Blenderze materiał o jednej z nazw: **Pancerz**, **Metal**, **Czarny**, **Guma**, **Szklo**, **Czerwony**, **Termowizja**, **Kolo**. Gra podmieni go na swój materiał o tej nazwie. Materiały o innych nazwach gra pomija.
+
+Kolor każdego materiału zmienisz w Godocie: otwórz plik z folderu `materials` (np. `pancerz.tres`) i zmień kolor w panelu **Inspector** (**Albedo → Color** albo **Shader Parameters**).
+
 ## Ustawienia jazdy
 
 Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepność, szybkość skrętu) da się zmienić bez programowania: w Godocie otwórz `scenes/tank.tscn`, kliknij węzeł **Tank** i zmieniaj wartości w panelu **Inspector** po prawej. Po najechaniu myszką na nazwę pojawia się opis po polsku.
@@ -59,15 +77,19 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `scripts/tank.gd` | fizyka wozu: zawieszenie, napęd, opony, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem |
 | `scripts/hud.gd` | licznik prędkości |
+| `scripts/vehicle_paint.gd` | malowanie wozu według nazw części |
+| `materials/` | materiały (kolory) wozu |
 | `scenes/main.tscn` | główna scena gry |
 | `scenes/tank.tscn` | wóz (model + fizyka) |
 | `scenes/test_track.tscn` | mapa testowa |
 | `tests/drive_test.gd` | automatyczny test jazdy (dla programisty) |
 | `tests/camera_test.gd` | automatyczny test kamery (dla programisty) |
+| `tests/paint_test.gd` | automatyczny test malowania (dla programisty) |
 
 Testy uruchamia się bez okna:
 
 ```
 godot --headless --path . --fixed-fps 120 res://tests/drive_test.tscn
 godot --headless --path . --fixed-fps 60 res://tests/camera_test.tscn
+godot --headless --path . res://tests/paint_test.tscn
 ```

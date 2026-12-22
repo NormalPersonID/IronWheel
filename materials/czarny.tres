@@ -1,0 +1,6 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "Czarny"
+albedo_color = Color(0.05, 0.05, 0.05, 1)
+roughness = 0.5
