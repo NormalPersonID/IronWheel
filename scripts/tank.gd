@@ -124,7 +124,7 @@ class Wheel:
 	var center_offset := 0.0
 	var visual_offset := 0.0
 	## Nacisk koła na ziemię (N).
-	var load := 0.0
+	var tire_load := 0.0
 	var contact_point := Vector3.ZERO
 	var dir_long := Vector3.ZERO
 	var dir_lat := Vector3.ZERO
@@ -234,7 +234,7 @@ func _update_suspension() -> void:
 			info = space.get_rest_info(_wheel_cast)
 		if info.is_empty():
 			wheel.grounded = false
-			wheel.load = 0.0
+			wheel.tire_load = 0.0
 			wheel.center_offset = travel
 			continue
 
@@ -254,7 +254,7 @@ func _update_suspension() -> void:
 		force = maxf(force, 0.0)
 
 		wheel.grounded = true
-		wheel.load = force
+		wheel.tire_load = force
 		wheel.center_offset = clampf(offset, 0.0, travel)
 		wheel.contact_point = contact
 		wheel.dir_long = (forward - normal * forward.dot(normal)).normalized()
@@ -304,7 +304,7 @@ func _update_drive(delta: float, throttle: float, steer: float, handbrake: bool)
 
 	var rolling_force: Array[float] = [0.0, 0.0]
 	for wheel in _wheels:
-		rolling_force[wheel.side] += rolling_resistance * wheel.load
+		rolling_force[wheel.side] += rolling_resistance * wheel.tire_load
 		wheel.force_long_sum = 0.0
 		wheel.force_lat_sum = 0.0
 		if not static_hold or not wheel.grounded:
@@ -339,7 +339,7 @@ func _update_drive(delta: float, throttle: float, steer: float, handbrake: bool)
 			if not wheel.grounded:
 				continue
 			var wheel_speed := _side_speed[wheel.side]
-			var max_force := tire_grip * wheel.load
+			var max_force := tire_grip * wheel.tire_load
 			var slip_ref := slip_for_full_grip + PEAK_SLIP_RATIO * maxf(absf(wheel.v_long), absf(wheel_speed))
 			var slip_velocity := Vector2(wheel.v_long - wheel_speed, wheel.v_lat)
 			var slip := slip_velocity / slip_ref
