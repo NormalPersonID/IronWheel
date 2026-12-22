@@ -25,14 +25,17 @@ extends Control
 ## Pole widzenia odpowiadające przybliżeniu 1x (stopnie, tyle co kamera za wozem).
 @export var reference_fov_deg := 70.0
 
-## Nazwa amunicji pokazywana na ekranie (strzelanie dojdzie w kolejnym etapie).
-@export var ammo_name := "APFSDS"
+@export_group("Termowizja")
 ## Ile sekund trwa całe przełączenie termowizji (zakłócenia narastają, trzymają, znikają).
 @export var thermal_switch_time := 1.0
 ## Część czasu przełączenia, w której zakłócenia narastają. Na jej końcu obraz się przełącza.
 @export var thermal_switch_fade_in := 0.25
 ## Część czasu przełączenia, od której zakłócenia znikają.
 @export var thermal_switch_fade_out := 0.6
+
+@export_group("Ekran")
+## Nazwa amunicji pokazywana na ekranie (strzelanie dojdzie w kolejnym etapie).
+@export var ammo_name := "APFSDS"
 
 var _active := false
 var _holding := false
