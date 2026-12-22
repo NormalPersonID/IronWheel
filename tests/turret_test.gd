@@ -100,6 +100,11 @@ func _run() -> void:
 	var along := rad_to_deg(forward.angle_to(turret.get_gun_direction()))
 	print("== X: celownik włączony: %s, kamera patrzy wzdłuż lufy (różnica %.2f°)" % [on, along])
 	_check(on and along < 0.5, "celownik nie włącza się albo nie patrzy wzdłuż lufy")
+	var hull_mesh: VisualInstance3D = tank.get_node("Model").find_child("Hull", true, false)
+	var hidden_in_sight := (turret.sight_camera.cull_mask & hull_mesh.layers) == 0
+	var chase_sees := ((main.get_node("ChaseCamera") as Camera3D).cull_mask & hull_mesh.layers) != 0
+	print("   własny wóz ukryty w celowniku: %s, widoczny z kamery za wozem: %s" % [hidden_in_sight, chase_sees])
+	_check(hidden_in_sight and chase_sees, "własny wóz zasłania widok w celowniku")
 	Input.parse_input_event(toggle)
 	await _wait(0.1)
 	var chase: Camera3D = main.get_node("ChaseCamera")

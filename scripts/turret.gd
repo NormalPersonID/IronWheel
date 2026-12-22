@@ -12,6 +12,9 @@ extends Node
 
 ## Jak mocno napędy poprawiają różnicę między zadanym a prawdziwym kierunkiem (na sekundę).
 const SERVO_GAIN := 12.0
+## Warstwa obrazu (1-20), na której jest własny wóz. Kamera celownika jej nie pokazuje,
+## więc przy opuszczonym dziale nic nie zasłania widoku (jak w War Thunder). Cień zostaje.
+const OWN_VEHICLE_LAYER := 20
 
 ## Model wozu.
 @export var model: Node3D
@@ -158,6 +161,10 @@ func _create_sight_camera() -> void:
 	sight_camera.name = "GunnerSight"
 	sight_camera.fov = sight_fov_deg
 	sight_camera.near = 0.05
+	var own_layer := 1 << (OWN_VEHICLE_LAYER - 1)
+	sight_camera.cull_mask &= ~own_layer
+	for node in model.find_children("*", "VisualInstance3D", true, false):
+		(node as VisualInstance3D).layers = own_layer
 	_gun_node.add_child(sight_camera)
 	var sight_position := _gun_node.global_position
 	var sight_part := model.find_child(sight_part_name, true, false) as MeshInstance3D
