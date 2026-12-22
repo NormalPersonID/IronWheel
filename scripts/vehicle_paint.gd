@@ -1,15 +1,15 @@
 class_name VehiclePaint
 extends Node
-## Maluje model wozu: każda część dostaje materiał z folderu res://materials.
+## Dokańcza malowanie modelu wozu.
 ##
-## Wybór materiału dla każdej części (i każdej grupy ścian w niej):
-## 1. Jeśli w Blenderze ściany mają materiał o nazwie z biblioteki (np. "Termowizja",
-##    "Pancerz", "Guma"), dostają materiał z gry o tej nazwie.
-## 2. W przeciwnym razie materiał wynika z nazwy części (PART_RULES).
-##    Jeśli żadna reguła nie pasuje, część dostaje "Pancerz".
+## Dla każdej części (i każdej grupy ścian w niej):
+## 1. Materiał z Blendera o nazwie "Termowizja" albo "Kolo" jest zamieniany na specjalny
+##    materiał z gry (efekty, których Blender nie przenosi do gry).
+## 2. Każdy inny materiał z Blendera zostaje bez zmian, z kolorem i teksturami z Blendera.
+## 3. Część bez materiału w Blenderze dostaje kolor według nazwy części (PART_RULES),
+##    a jeśli żadna reguła nie pasuje, "Pancerz". Dzięki temu nic nie zostaje białe.
 
-## Biblioteka materiałów. Nazwy (bez polskich znaków, małymi literami) to te,
-## których można używać w Blenderze.
+## Materiały z gry używane dla części bez materiału z Blendera.
 const LIBRARY := {
 	"pancerz": preload("res://materials/pancerz.tres"),
 	"metal": preload("res://materials/metal.tres"),
@@ -36,6 +36,8 @@ const PART_RULES := [
 	["swiatlo", "szklo"],
 ]
 const DEFAULT_MATERIAL := "pancerz"
+## Nazwy materiałów z Blendera, które gra zamienia na swoje specjalne materiały.
+const SPECIAL_MATERIALS := ["termowizja", "kolo"]
 
 ## Model wozu do pomalowania.
 @export var model: Node3D
@@ -55,8 +57,12 @@ func _paint(part: MeshInstance3D) -> void:
 	var by_name := _material_for_part(_normalize(part.name))
 	for surface in part.mesh.get_surface_count():
 		var original := part.mesh.surface_get_material(surface)
-		var library_name := _normalize(original.resource_name) if original else ""
-		part.set_surface_override_material(surface, LIBRARY.get(library_name, by_name))
+		var key := _normalize(original.resource_name) if original else ""
+		if key in SPECIAL_MATERIALS:
+			part.set_surface_override_material(surface, LIBRARY[key])
+		elif original == null or _is_placeholder(original, part.mesh):
+			part.set_surface_override_material(surface, by_name)
+		# W pozostałych przypadkach zostaje materiał z Blendera.
 
 
 func _material_for_part(part_name: String) -> Material:
@@ -64,6 +70,17 @@ func _material_for_part(part_name: String) -> Material:
 		if part_name.begins_with(rule[0]):
 			return LIBRARY[rule[1]]
 	return LIBRARY[DEFAULT_MATERIAL]
+
+
+## Czy to zastępczy materiał, który Godot tworzy dla części bez materiału w Blenderze:
+## biały, bez tekstury, z nazwą od siatki (np. "Cube_001_1" dla siatki "Czolg_1_Cube_001").
+static func _is_placeholder(material: Material, mesh: Mesh) -> bool:
+	var standard := material as StandardMaterial3D
+	if standard == null or standard.albedo_texture != null or standard.albedo_color != Color.WHITE:
+		return false
+	var name_parts := String(material.resource_name).rsplit("_", true, 1)
+	return name_parts.size() == 2 and name_parts[1].is_valid_int() \
+			and String(mesh.resource_name).ends_with(name_parts[0])
 
 
 ## Małe litery, bez polskich znaków i bez końcówek typu ".001" / "_001".

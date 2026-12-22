@@ -8,7 +8,7 @@ Gra o kołowych wozach bojowych, które projektujesz w Blenderze. Silnik: **Godo
 - Skręt burtowy jak w AMX-10RC: żadne koło nie skręca, wóz obraca się różnicą prędkości lewej i prawej burty. Na postoju obraca się w miejscu (ok. 30°/s).
 - Każde z 8 kół ma własną sprężynę i amortyzator. Koła podnoszą się o 15 cm i opadają o 20 cm względem pozycji z modelu, i kręcą się zgodnie z jazdą.
 - Kamera jedzie za wozem. Myszą można ją obracać wokół wozu i przybliżać (np. żeby obejrzeć pracę kół z bliska).
-- Kolory wozu: oliwkowy pancerz, czarne opony z oliwkowymi felgami, ciemne metalowe części, szkło świateł, czerwone światła tylne. Szyby termowizji (fioletowe) po zaznaczeniu ich w Blenderze.
+- Kolory z Blendera są przenoszone do gry. Części bez koloru gra maluje sama (oliwkowy pancerz, czarne opony, ciemny metal).
 - Mapa testowa: progi, kłody, kamienie, rampa z platformą, skocznia, podjazd 22° i zbocze 15°.
 
 ## Sterowanie
@@ -51,20 +51,20 @@ Przód wozu to oś -Y w Blenderze.
 
 ## Kolory
 
-Gra maluje wóz sama, według nazw części w modelu:
+Kolory i tekstury nadane w Blenderze trafiają do gry bez zmian.
 
-| Początek nazwy części | Materiał |
+Części, które w Blenderze nie mają żadnego materiału, gra maluje sama według nazwy, żeby nic nie zostało białe:
+
+| Początek nazwy części | Kolor w grze |
 |---|---|
-| `Kolo` | Kolo (czarna opona, oliwkowa felga) |
-| `Zawieszenie`, `Granat Dymny`, `Stacja Meteo`, `Chlodnic…`, `Haki` | Metal |
-| `Antena`, `Czujniki laseru`, `Dalmierz` | Czarny |
-| `Swiatlo rear` | Czerwony |
-| `Swiatlo` | Szklo |
-| wszystko inne | Pancerz |
+| `Kolo` | czarna opona, oliwkowa felga |
+| `Zawieszenie`, `Granat Dymny`, `Stacja Meteo`, `Chlodnic…`, `Haki` | ciemny metal |
+| `Antena`, `Czujniki laseru`, `Dalmierz` | czarny |
+| `Swiatlo rear` | czerwony |
+| `Swiatlo` | szkło |
+| wszystko inne | oliwkowy pancerz |
 
-Żeby pomalować tylko wybrane ściany (np. szybę peryskopu), nadaj im w Blenderze materiał o jednej z nazw: **Pancerz**, **Metal**, **Czarny**, **Guma**, **Szklo**, **Czerwony**, **Termowizja**, **Kolo**. Gra podmieni go na swój materiał o tej nazwie. Materiały o innych nazwach gra pomija.
-
-Kolor każdego materiału zmienisz w Godocie: otwórz plik z folderu `materials` (np. `pancerz.tres`) i zmień kolor w panelu **Inspector** (**Albedo → Color** albo **Shader Parameters**).
+Materiał z Blendera o nazwie **Termowizja** gra zamienia na swoje szkło kamery termowizyjnej (ciemne, lustrzane, z fioletowo-zielonym połyskiem). Tego efektu nie da się przenieść z Blendera.
 
 ## Ustawienia jazdy
 
@@ -77,7 +77,7 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `scripts/tank.gd` | fizyka wozu: zawieszenie, napęd, opony, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem |
 | `scripts/hud.gd` | licznik prędkości |
-| `scripts/vehicle_paint.gd` | malowanie wozu według nazw części |
+| `scripts/vehicle_paint.gd` | malowanie części, które nie mają koloru z Blendera |
 | `materials/` | materiały (kolory) wozu |
 | `scenes/main.tscn` | główna scena gry |
 | `scenes/tank.tscn` | wóz (model + fizyka) |

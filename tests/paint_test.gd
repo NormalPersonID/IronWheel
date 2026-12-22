@@ -30,16 +30,19 @@ func _ready() -> void:
 		if got != want:
 			_fail("%s: jest %s, powinno być %s" % [part_name, got.resource_name if got else "brak", want.resource_name])
 
-	# Materiały nadane w Blenderze: nazwa z biblioteki jest podmieniana, inna dostaje regułę wg nazwy części.
+	# Materiały z Blendera: "Termowizja" jest podmieniana, własne kolory zostają,
+	# a zastępczy biały materiał Godota dostaje kolor według nazwy części.
 	var fake_model := Node3D.new()
 	var part := MeshInstance3D.new()
 	part.name = "Peryskop testowy"
 	var mesh := ArrayMesh.new()
-	for material_name in ["Pancerz", "Termowizja.001", "MojaFarba"]:
-		var box := BoxMesh.new().get_mesh_arrays()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, box)
+	mesh.resource_name = "Czolg_1_Box"
+	for material_name in ["Termowizja.001", "MojaZielen", "Box_4"]:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
 		var material := StandardMaterial3D.new()
 		material.resource_name = material_name
+		if material_name == "MojaZielen":
+			material.albedo_color = Color(0.2, 0.3, 0.1)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	part.mesh = mesh
 	fake_model.add_child(part)
@@ -48,14 +51,14 @@ func _ready() -> void:
 	add_child(fake_model)
 	fake_model.add_child(painter)
 	var results := [part.get_active_material(0), part.get_active_material(1), part.get_active_material(2)]
-	print("  Blender: Pancerz -> %s, Termowizja.001 -> %s, MojaFarba -> %s"
+	print("  Blender: Termowizja.001 -> %s, MojaZielen -> %s, (brak materiału) Box_4 -> %s"
 			% [results[0].resource_name, results[1].resource_name, results[2].resource_name])
-	if results[0] != VehiclePaint.LIBRARY["pancerz"]:
-		_fail("materiał Pancerz z Blendera nie został podmieniony")
-	if results[1] != VehiclePaint.LIBRARY["termowizja"]:
+	if results[0] != VehiclePaint.LIBRARY["termowizja"]:
 		_fail("materiał Termowizja z Blendera nie został podmieniony")
+	if results[1] != mesh.surface_get_material(1):
+		_fail("własny materiał z Blendera nie został zachowany")
 	if results[2] != VehiclePaint.LIBRARY["pancerz"]:
-		_fail("nieznany materiał z Blendera nie dostał materiału wg nazwy części")
+		_fail("część bez materiału nie dostała koloru według nazwy")
 
 	print("")
 	print("RESULT: ", "PASS" if failures.is_empty() else "FAIL (%d)" % failures.size())
