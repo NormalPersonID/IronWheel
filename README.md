@@ -2,6 +2,8 @@
 
 Gra o kołowych wozach bojowych, które projektujesz w Blenderze. Silnik: **Godot 4.8** (zwykła wersja, nie .NET).
 
+Agenci AI i programiści: zacznijcie od [AGENTS.md](AGENTS.md) i [docs/ETAPY.md](docs/ETAPY.md).
+
 ## Co już działa
 
 - Jazda wozem 8x8 z napędem na wszystkie koła: 33 t, 550 kW (ok. 750 KM), do 95 km/h do przodu i 40 km/h do tyłu.

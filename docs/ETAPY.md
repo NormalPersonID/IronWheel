@@ -1,0 +1,86 @@
+# Dziennik etapów
+
+Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się dopiero po potwierdzeniu użytkownika (zasady pracy są w [AGENTS.md](../AGENTS.md)).
+
+| Etap | Stan | Gałąź | PR |
+|---|---|---|---|
+| 1. Jazda 8x8 i zawieszenie | scalony | `etap-1-jazda` | #2 |
+| 2. Kamera obracana myszą | scalony | `etap-2-kamera` | #3 |
+| 3. Kolory | scalony | `etap-3-kolory` | #4 |
+| 4. Wieża, celownik, stabilizacja | **czeka na test użytkownika** | `etap-4-wieza` | #5 |
+
+---
+
+## Etap 1: jazda 8x8 i zawieszenie (PR #2)
+
+**Wymagania użytkownika:** 33 t, 95 km/h, napęd na 8 kół, obrót w miejscu jak w AMX-10RC (żadne koło nie skręca), praca kół góra-dół z amortyzacją. Przód modelu to −Y w Blenderze.
+
+**Decyzje:**
+- Moc 550 kW (ok. 750 KM). Użytkownik jej nie podał, więc to założenie.
+- Prędkość do tyłu 40 km/h.
+- Fizyka jest własna, na RigidBody3D, a nie na VehicleBody3D, bo VehicleBody3D słabo radzi sobie z obrotem w miejscu.
+- Koło to walec przesuwany w dół (a nie cienki promień), dzięki czemu łagodnie wjeżdża na przeszkody.
+- Skok koła: +15 cm / −20 cm. Nad oponą jest w modelu 16,4 cm wolnego miejsca do kadłuba, więc koło nie zahacza.
+- Bryłą zderzeń kadłuba jest otoczka siatki `Hull` (ze skośnym przodem). Z pudełkiem wóz zatrzymywał się na kłodach.
+
+**Wyniki testu (`tests/drive_test.tscn`):**
+- 0–50 km/h w 8,1 s, prędkość maksymalna 94,8 km/h, do tyłu 40 km/h,
+- hamowanie z 90 km/h na 51 m,
+- obrót w miejscu 29°/s,
+- skręt przy 60 km/h po promieniu 48 m, przy 90 km/h po promieniu 126 m,
+- wjeżdża na podjazd 22°, nie zsuwa się na postoju na zboczu 15°.
+
+---
+
+## Etap 2: kamera obracana myszą (PR #3)
+
+- Prawy przycisk myszy + ruch obraca kamerę wokół wozu (względem kadłuba, więc ustawiona z boku zostaje z boku podczas jazdy). Kółko przybliża i oddala (3,5–40 m), C wraca za wóz.
+- Kamera nie wchodzi pod ziemię ani w przeszkody (promień od wozu do kamery).
+- Test: `tests/camera_test.tscn`.
+
+---
+
+## Etap 3: kolory (PR #4)
+
+- Użytkownik maluje wóz w Blenderze materiałami (bez UV, jednolite kolory). Kolory z Blendera trafiają do gry bez zmian.
+- Części bez materiału gra maluje według nazw (`PART_RULES` w `scripts/vehicle_paint.gd`).
+- Materiał `Termowizja` z Blendera jest zamieniany na shader szkła kamery termowizyjnej (`shaders/thermal_glass.gdshader`): ciemny, lustrzany, fioletowy, a pod kątem zielonkawy.
+- Rozpoznawanie biało-zastępczego materiału Godota: biały, bez tekstury, nazwa `<nazwa siatki>_<liczba>` (`VehiclePaint._is_placeholder`).
+- Wskazówki dla użytkownika do malowania w Blenderze: materiał na cały obiekt, potem **Ctrl+L** i **Link Materials** na wiele obiektów, a dla fragmentu w trybie edycji klawisz **L** nad kawałkiem i przycisk **Assign**. Szybki peryskopów to osobne kawałki siatki.
+- Test: `tests/paint_test.tscn`.
+
+---
+
+## Etap 4: wieża, celownik działonowego i stabilizacja (PR #5, w toku)
+
+**Wymagania użytkownika:**
+- Strzałki ← → obracają wieżę z prędkością 32°/s, a ↑ ↓ podnoszą działo z prędkością 51°/s. Sterowanie ma być celowo „niedokładne”, jak w prawdziwym wozie.
+- X przełącza na celownik działonowego z dużym „+”.
+- W celowniku przytrzymanie prawego przycisku myszy daje precyzyjne celowanie: im dalej odsunięta mysz, tym szybciej, ale wciąż wolniej niż strzałkami.
+- Stabilizacja dwuosiowa.
+
+**Jak to działa:**
+- `scripts/turret.gd` (węzeł `Turret` w `scenes/tank.tscn`) obraca `Turret 1` wokół lokalnej osi Y, a `Turret 2` wokół lokalnej osi X. Origin obu części leży już w modelu na osiach.
+- Strzałki rozpędzają napęd w 0,2 s, przez co sterowanie jest mniej dokładne. Kąty działa wynoszą +12°/−8° i użytkownik może je zmienić w Inspectorze.
+- Stabilizacja: zadany kierunek jest w świecie i serwo z ograniczeniem prędkości napędów goni go (sprzężenie w przód plus wzmocnienie 12/s). Po przycięciu do zakresu działa zadany kierunek też jest przycinany, więc nie ucieka za ogranicznik.
+- `scripts/turret_grouping.gd` przy starcie sam przypina części do wieży: łańcuch stykających się części, styk sprawdzany przez Jolt (otoczka części kontra trimesh pozostałych), margines rosnący od 2 do 25 cm. Wynik zgadza się z analizą geometrii modelu: 92 części na górnej wieży, 3 na dolnej (peryskopy i maszt meteo). Części połączone już w Blenderze zostają bez zmian.
+- `scripts/gunner_sight.gd` (węzeł `HUD/GunnerSight` w `scenes/main.tscn`) obsługuje przełączanie X, rysuje krzyż i wskaźnik odsunięcia myszy i ustawia `Turret.fine_aim`. Kamera celownika jest tworzona w kodzie jako dziecko `Turret 2`, przy przodzie `Peryskop gunnera`, i patrzy wzdłuż lufy.
+
+**Wyniki testu (`tests/turret_test.tscn`):**
+- 2 s strzałki to obrót o 64,0°,
+- ogranicznik +12° działa,
+- przy obrocie kadłuba w miejscu działo zbacza najwyżej o 0,04°,
+- precyzyjne celowanie przez 2 s daje 16,0°,
+- celownik patrzy wzdłuż lufy.
+
+**Historia:** pierwsza wersja wymagała ręcznego łączenia części w Blenderze i użytkownik zgłosił, że wieża nie obraca się razem z górną częścią. Dlatego powstało automatyczne przypinanie.
+
+---
+
+## Pomysły na kolejne etapy (do ustalenia z użytkownikiem)
+
+- Strzał APFSDS: modele pocisku, łuski i całego naboju są już w `Czolg_1.glb`. Do zrobienia balistyka, odrzut i wyrzut łuski.
+- Przybliżenie w celowniku (kilka stopni powiększenia).
+- Kamera: użytkownik zapowiedział, że do kamery jeszcze wrócimy.
+- Tekstury (kamuflaż, brud, przetarcia): wymaga UV w Blenderze albo programu typu InstaMAT.
+- Kolejne wozy, mapa, dźwięki.
