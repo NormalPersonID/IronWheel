@@ -7,8 +7,9 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 | 1. Jazda 8x8 i zawieszenie | scalony | `etap-1-jazda` | #2 |
 | 2. Kamera obracana myszą | scalony | `etap-2-kamera` | #3 |
 | 3. Kolory | scalony | `etap-3-kolory` | #4 |
-| 4. Wieża, celownik, stabilizacja | **czeka na test użytkownika** | `etap-4-wieza` | #5 |
-| 5. Ekran celownika, termowizja, zoom, cele | **czeka na test użytkownika** (zbudowany na etapie 4) | `etap-5-celownik` | #7 |
+| 4. Wieża, celownik, stabilizacja | scalony | `etap-4-wieza` | #5 |
+| 5. Ekran celownika, termowizja, zoom, cele | scalony | `etap-5-celownik` | #7 |
+| 6. Strzelanie APFSDS 75 mm | **czeka na test użytkownika** | `etap-6-strzelanie` | #8 |
 
 ---
 
@@ -52,7 +53,7 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 
 ---
 
-## Etap 4: wieża, celownik działonowego i stabilizacja (PR #5, w toku)
+## Etap 4: wieża, celownik działonowego i stabilizacja (PR #5)
 
 **Wymagania użytkownika:**
 - Strzałki ← → obracają wieżę z prędkością 32°/s, a ↑ ↓ podnoszą działo z prędkością 51°/s. Sterowanie ma być celowo „niedokładne”, jak w prawdziwym wozie.
@@ -80,7 +81,7 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 
 ---
 
-## Etap 5: ekran celownika, termowizja, zoom i cele (PR #7, w toku)
+## Etap 5: ekran celownika, termowizja, zoom i cele (PR #7)
 
 **Wymagania użytkownika:** bardziej zaawansowany krzyż w stylu Abramsa, ale z „+” zamiast kwadratu. Czarna obudowa ekranu z przyciskami-wskaźnikami (amunicja, stabilizacja, termowizja, zoom). Termowizja zielona, w gorszej jakości, z poziomymi liniami. Na mapie cele, które w termowizji świecą ciepłem. Zoom kółkiem myszy (najpierw 4x–12x, potem na prośbę użytkownika 2x–20x).
 
@@ -97,9 +98,55 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 
 ---
 
+## Etap 6: strzelanie z działa 75 mm pociskami APFSDS (PR #8, w toku)
+
+**Wymagania użytkownika:**
+- strzał klawiszem F, pociski APFSDS z działa 75 mm z prędkością wylotową jak w RDF/LT,
+- smuga za pociskiem, prawdziwa trajektoria i dobre efekty,
+- 70 nabojów w magazynku na wieży,
+- wyrzut łusek z komory na górze `Turret 2`: klapa (`Otwierana czescz od wyrzucania lusek`) otwiera się o 120–130°.
+
+**Decyzje:**
+- Prędkość wylotowa 1460 m/s, jak XM885 z XM274; źródła podają 1400–1600 m/s, a War Thunder używa 1463.
+- Opór dobrany tak, że prędkość spada o ok. 70 m/s na 1 km.
+- Szybkostrzelność 1 strzał/s, jak bojowo w XM274. Przytrzymanie F strzela dalej co sekundę.
+- Klapa otwiera się o 125°.
+- Pęd odrzutu wozu 9000 N·s, cofnięcie lufy 0,28 m.
+
+**Jak to działa (`scripts/weapon/`):**
+- `main_gun.gd` (węzeł `MainGun` w `scenes/tank.tscn`) czeka na sygnał `Turret.parts_ready` (części wieży są już przypięte), potem zapamiętuje wylot lufy i środek komory łusek w układzie `Turret 2`. Strzał:
+  - wypuszcza pocisk z prędkością 1460 m/s plus prędkość wozu w punkcie wylotu,
+  - uruchamia efekty wylotu i sabotu,
+  - daje impuls odrzutu wozowi,
+  - animuje cofnięcie lufy oraz klapę (otwarcie, wyrzut łuski, zamknięcie).
+- `projectile.gd`: lot z grawitacją i oporem `drag·v²`, w każdym kroku fizyki promień od starej do nowej pozycji, więc pocisk nie przelatuje przez przeszkody. Widać go jako kropkę smugacza (stała wielkość na ekranie, zależna od odległości i zoomu) i smugę (wstęga z `ImmediateMesh` i `shaders/tracer_trail.gdshader`): świeży ślad świeci na pomarańczowo, starszy przechodzi w dym i znika po 0,6 s. Model lotki z Blendera (`pocisk APFSDS`) leci z pociskiem.
+- `weapon_effects.gd`: jednorazowe chmury cząsteczek:
+  - przy wylocie: błysk, płomień, dym, kurz spod lufy i światło,
+  - płatki sabotu,
+  - trafienie w pancerz (grupa `cele`): iskry i ciemny dym,
+  - trafienie w ziemię: grudy i kurz,
+  - przy każdym trafieniu: ślad (Decal) i błysk światła.
+- `spent_casing.gd`: łuska jako bryła fizyczna (model `Luska` z Blendera). Przez 0,3 s ignoruje własny wóz, bo startuje w jego bryle zderzeń. W termowizji jest ciepła (`materials/heat_casing.tres`). Znika po 15 s, a naraz może leżeć najwyżej 25 łusek.
+- Kamera celownika stoi teraz na osi lufy, tuż przed wieżą, więc krzyż pokazuje dokładnie kierunek strzału (bez przesunięcia na bok). Zostaje tylko opad pocisku.
+- Amunicja i stan („GOTOWY”, „ŁADOWANIE”, „BRAK AMUNICJI”) są widoczne w HUD i na ekranie celownika.
+
+**Wyniki testu (`tests/gun_test.tscn`):**
+- prędkość wylotowa 1460 m/s,
+- po 1 km: 1390 m/s, czas lotu 0,71 s, opad 2,42 m,
+- cel na 200 m trafiony po 0,12 s,
+- lufa cofa się o 0,28 m i wraca, klapa otwiera się do 125° i zamyka, łuska wylatuje,
+- trzymanie F przez 3,2 s daje 4 strzały,
+- przy pustym magazynku działo nie strzela.
+
+Efekty wizualne sprawdza użytkownik.
+
+**Na później:** dalmierz i przelicznik balistyczny (poprawka na opad), dźwięk, uszkodzenia celów, uzupełnianie amunicji.
+
+---
+
 ## Pomysły na kolejne etapy (do ustalenia z użytkownikiem)
 
-- Strzał APFSDS: modele pocisku, łuski i całego naboju są już w `Czolg_1.glb`. Do zrobienia balistyka, odrzut i wyrzut łuski.
+- Dalmierz laserowy i przelicznik balistyczny (poprawka na opad pocisku).
 - Kamera: użytkownik zapowiedział, że do kamery jeszcze wrócimy.
 - Tekstury (kamuflaż, brud, przetarcia): wymaga UV w Blenderze albo programu typu InstaMAT.
 - Kolejne wozy, mapa, dźwięki.

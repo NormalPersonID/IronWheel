@@ -12,6 +12,8 @@ extends Control
 @export var turret: Turret
 ## Kamera za wozem (wyłączana na czas patrzenia przez celownik).
 @export var chase_camera: Camera3D
+## Działo (amunicja i stan ładowania na ekranie).
+@export var gun: MainGun
 
 @export_group("Precyzyjne celowanie")
 ## Jak daleko (w pikselach) trzeba odsunąć mysz, żeby uzyskać największą szybkość.
@@ -33,9 +35,6 @@ extends Control
 ## Część czasu przełączenia, od której zakłócenia znikają.
 @export var thermal_switch_fade_out := 0.6
 
-@export_group("Ekran")
-## Nazwa amunicji pokazywana na ekranie (strzelanie dojdzie w kolejnym etapie).
-@export var ammo_name := "APFSDS"
 
 var _active := false
 var _holding := false
@@ -130,7 +129,8 @@ func _process(delta: float) -> void:
 	_display.zoom = get_zoom()
 	_display.thermal = _thermal
 	_display.stabilized = turret.stabilizer_enabled
-	_display.ammo = ammo_name
+	_display.ammo = "%s %d" % [gun.ammo_name, gun.rounds] if gun else "-"
+	_display.gun_status = gun.status_text() if gun else ""
 	_display.azimuth_deg = -rad_to_deg(turret.turret_yaw)
 	_display.elevation_deg = rad_to_deg(turret.gun_pitch)
 	_display.fine_aim_active = _holding

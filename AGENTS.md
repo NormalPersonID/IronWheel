@@ -36,7 +36,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `project.godot` | ustawienia projektu, mapa klawiszy (akcje niżej) |
 | `models/Czolg_1.glb` | model wozu z Blendera (podmienia go użytkownik) |
 | `scenes/main.tscn` | scena gry: mapa, wóz, kamera, HUD |
-| `scenes/tank.tscn` | wóz: `Tank` (RigidBody3D) → `Model`, `HullCollision`, `TurretCollision`, `Paint`, (od etapu 4) `Turret` |
+| `scenes/tank.tscn` | wóz: `Tank` (RigidBody3D) → `Model`, `HullCollision`, `TurretCollision`, `Paint`, `Turret` (etap 4), `MainGun` (etap 6) |
 | `scenes/test_track.tscn` | mapa testowa (progi, kłody, kamienie, rampy, skocznia, podjazd 22°, zbocze 15°) |
 | `scripts/tank.gd` | fizyka jazdy: zawieszenie, opony, napęd, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem, obracana myszą |
@@ -45,6 +45,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scripts/turret.gd`, `scripts/turret_grouping.gd` | wieża i samo przypinanie części do wieży (etap 4) |
 | `scripts/gunner_sight.gd`, `scripts/sight_display.gd` | celownik: logika (zoom, termowizja) i rysowanie ekranu (etap 5) |
 | `scenes/target_vehicle.tscn`, `shaders/heat.gdshader` | cel z ciepłem widocznym w termowizji (etap 5) |
+| `scripts/weapon/main_gun.gd`, `projectile.gd`, `spent_casing.gd`, `weapon_effects.gd`, `shaders/tracer_trail.gdshader` | działo 75 mm: strzał, pocisk ze smugą, łuski, efekty (etap 6) |
 | `materials/*.tres`, `shaders/*.gdshader` | materiały gry (pancerz, koło, termowizja, ...), siatka ziemi |
 | `tests/*.tscn` + `.gd` | automatyczne testy uruchamiane bez okna |
 | `tools/run_tests.sh` | uruchamia wszystkie testy, sam pobiera Godota 4.8 |
@@ -63,7 +64,8 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
   - `Turret 1`: dolna część wieży, obrót lewo-prawo. Origin na pionowej osi wieży, czyli w środku pierścienia (x=0, z=0,202).
   - `Turret 2`: górna część z działem, obrót góra-dół. Origin na osi czopów (y=2,142, z=0,202).
   - `Lufa`, `Peryskop gunnera` (przy nim stoi kamera celownika), `Peryskop Dowodcy`.
-  - `Caly APFSDS`, `Luska`, `pocisk APFSDS`: amunicja leżąca nad wozem. W grze jest ukryta, a przyda się do strzelania.
+  - `Caly APFSDS`, `Luska`, `pocisk APFSDS`: amunicja leżąca nad wozem. W grze jest ukryta. `Luska` i `pocisk APFSDS` są kopiowane jako wyrzucana łuska i lecąca lotka (etap 6).
+  - `Otwierana czescz od wyrzucania lusek`: klapa komory łusek na `Turret 2`, zawias na jej origin (przednia krawędź), obrót wokół osi X.
 - Model nie ma hierarchii, wszystkie 177 części są osobno. Gra sama przypina części do wieży (`scripts/turret_grouping.gd`, etap 4).
 
 ## Jak działają systemy
@@ -90,6 +92,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 - jazda: `drive_forward` W, `drive_backward` S, `turn_left` A, `turn_right` D, `brake` Spacja, `reset_vehicle` R,
 - kamera: `camera_reset` C,
 - wieża (od etapu 4): `turret_left` ←, `turret_right` →, `gun_up` ↑, `gun_down` ↓, `toggle_sight` X,
+- działo (od etapu 6): `fire` F,
 - celownik (od etapu 5): `toggle_thermal` N; kółko myszy w celowniku zmienia zoom (obsługa w `gunner_sight.gd`, nie w mapie klawiszy).
 
 ## Testy

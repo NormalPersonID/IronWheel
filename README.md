@@ -31,6 +31,7 @@ Agenci AI i programiści: zacznijcie od [AGENTS.md](AGENTS.md) i [docs/ETAPY.md]
 | prawy przycisk myszy w celowniku | precyzyjne celowanie: im dalej odsuniesz mysz, tym szybciej (do 8°/s i 12°/s) |
 | kółko myszy w celowniku | przybliżenie od 2x do 20x |
 | N w celowniku | termowizja (zielony obraz, ciepłe cele świecą) |
+| F | strzał z działa 75 mm (przytrzymanie: co 1 s), 70 nabojów APFSDS |
 
 Działo ma stabilizację dwuosiową: trzyma kierunek, gdy kadłub skręca albo buja się na nierównościach.
 
@@ -101,6 +102,7 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `scripts/chase_camera.gd` | kamera za wozem |
 | `scripts/hud.gd` | licznik prędkości |
 | `scripts/turret.gd` | wieża, działo i stabilizacja |
+| `scripts/weapon/` | strzelanie: działo, pocisk ze smugą, łuski, efekty |
 | `scripts/turret_grouping.gd` | samo przypinanie części do wieży |
 | `scripts/gunner_sight.gd` | celownik działonowego |
 | `scripts/vehicle_paint.gd` | malowanie części, które nie mają koloru z Blendera |

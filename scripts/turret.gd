@@ -10,6 +10,9 @@ extends Node
 ## wszystko, co jej dotyka (TurretGrouping). Środki (origin) "Turret 1" i "Turret 2"
 ## muszą leżeć na osiach obrotu (pionowa oś wieży i oś czopów działa).
 
+## Wysyłany, gdy części są przypięte do wieży i wieża jest gotowa do pracy.
+signal parts_ready
+
 ## Jak mocno napędy poprawiają różnicę między zadanym a prawdziwym kierunkiem (na sekundę).
 const SERVO_GAIN := 12.0
 ## Warstwa obrazu (1-20), na której jest własny wóz. Kamera celownika jej nie pokazuje,
@@ -24,8 +27,9 @@ const OWN_VEHICLE_LAYER := 20
 @export var traverse_part_name := "Turret 1"
 ## Nazwa części z działem, która kiwa się góra-dół.
 @export var gun_part_name := "Turret 2"
-## Nazwa części, przy której stoi kamera celownika działonowego.
-@export var sight_part_name := "Peryskop gunnera"
+## Nazwa lufy. Kamera celownika stoi na osi lufy, tuż przed wieżą, więc krzyż pokazuje
+## dokładnie kierunek strzału (własny wóz jest w celowniku niewidoczny).
+@export var barrel_part_name := "Lufa"
 ## Nazwa kadłuba w modelu.
 @export var hull_part_name := "Hull"
 ## Sam przypina do wieży części, które w Blenderze nie są jej dziećmi.
@@ -63,6 +67,8 @@ var sight_camera: Camera3D
 var turret_yaw := 0.0
 ## Podniesienie działa względem wieży (radiany, dodatnie = w górę).
 var gun_pitch := 0.0
+## Czy części są już przypięte (po sygnale parts_ready).
+var is_parts_ready := false
 
 var _traverse_node: Node3D
 var _gun_node: Node3D
@@ -100,6 +106,8 @@ func _ready() -> void:
 	_aim = _hull_basis() * Vector3.BACK
 	_create_sight_camera()
 	set_physics_process(true)
+	is_parts_ready = true
+	parts_ready.emit()
 
 
 func _physics_process(delta: float) -> void:
@@ -140,6 +148,21 @@ func _physics_process(delta: float) -> void:
 		turret_collision.transform = spin * _collision_rest
 
 
+## Ustawia zadany kierunek działa na punkt w świecie (wieża i działo same tam dojadą).
+func aim_at(point: Vector3) -> void:
+	if _gun_node == null:
+		return
+	_aim = (point - _gun_node.global_position).normalized()
+	var local := _hull_basis().inverse() * _aim
+	_target_yaw = atan2(local.x, local.z)
+	_target_pitch = atan2((Basis(Vector3.UP, -_target_yaw) * local).y, (Basis(Vector3.UP, -_target_yaw) * local).z)
+
+
+## Część z działem (Turret 2), do której przypięte są lufa i reszta górnej wieży.
+func get_gun_node() -> Node3D:
+	return _gun_node
+
+
 ## Kierunek lufy w świecie (z prawdziwych kątów wieży i działa).
 func get_gun_direction() -> Vector3:
 	return _hull_basis() * (Basis(Vector3.UP, turret_yaw) * _direction(0.0, gun_pitch))
@@ -164,11 +187,12 @@ func _create_sight_camera() -> void:
 	for node in model.find_children("*", "VisualInstance3D", true, false):
 		(node as VisualInstance3D).layers = own_layer
 	_gun_node.add_child(sight_camera)
-	var sight_position := _gun_node.global_position
-	var sight_part := model.find_child(sight_part_name, true, false) as MeshInstance3D
-	if sight_part and sight_part.mesh:
-		var box := sight_part.mesh.get_aabb()
-		var front := Vector3(box.get_center().x, box.get_center().y, box.end.z + 0.05)
-		sight_position = sight_part.global_transform * front
+	var local_position := Vector3.ZERO
+	var barrel := model.find_child(barrel_part_name, true, false) as MeshInstance3D
+	if barrel and barrel.mesh and _gun_node is MeshInstance3D:
+		var in_gun := _gun_node.global_transform.affine_inverse() * barrel.global_transform
+		var axis := (in_gun * barrel.mesh.get_aabb()).get_center()
+		var front := ((_gun_node as MeshInstance3D).mesh.get_aabb()).end.z
+		local_position = Vector3(axis.x, axis.y, front + 0.05)
 	# Kamera patrzy wzdłuż działa (przód modelu to +Z, a kamera patrzy w swoje -Z).
-	sight_camera.transform = Transform3D(Basis(Vector3.UP, PI), _gun_node.to_local(sight_position))
+	sight_camera.transform = Transform3D(Basis(Vector3.UP, PI), local_position)
