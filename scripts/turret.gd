@@ -1,0 +1,159 @@
+class_name Turret
+extends Node
+## Wieża oscylacyjna: dolna część obraca się lewo-prawo, górna (z działem) kiwa się góra-dół.
+##
+## Strzałki: obrót wieży i podnoszenie działa. Precyzyjne celowanie (prawy przycisk myszy
+## w celowniku) ustawia `fine_aim`. Stabilizacja dwuosiowa trzyma kierunek działa,
+## gdy kadłub skręca lub buja się na nierównościach.
+##
+## W Blenderze "Turret 2" (i wszystko, co ma się z nim kiwać) musi być dzieckiem "Turret 1",
+## a wszystko, co obraca się z wieżą, dzieckiem "Turret 1". Środki (origin) obu części
+## muszą leżeć na osiach obrotu.
+
+## Jak mocno napędy poprawiają różnicę między zadanym a prawdziwym kierunkiem (na sekundę).
+const SERVO_GAIN := 12.0
+
+## Model wozu.
+@export var model: Node3D
+## Bryła zderzeń wieży, obracana razem z wieżą.
+@export var turret_collision: CollisionShape3D
+## Nazwa części, która obraca się lewo-prawo.
+@export var traverse_part_name := "Turret 1"
+## Nazwa części z działem, która kiwa się góra-dół.
+@export var gun_part_name := "Turret 2"
+## Nazwa części, przy której stoi kamera celownika działonowego.
+@export var sight_part_name := "Peryskop gunnera"
+
+@export_group("Szybkość")
+## Obrót wieży strzałkami (stopnie na sekundę).
+@export var traverse_speed_deg := 32.0
+## Podnoszenie działa strzałkami (stopnie na sekundę).
+@export var elevation_speed_deg := 51.0
+## Największy obrót wieży przy precyzyjnym celowaniu myszą (stopnie na sekundę).
+@export var fine_traverse_speed_deg := 8.0
+## Największe podnoszenie działa przy precyzyjnym celowaniu myszą (stopnie na sekundę).
+@export var fine_elevation_speed_deg := 12.0
+## Ile sekund napęd rozpędza się do pełnej szybkości.
+@export var drive_spin_up_time := 0.2
+
+@export_group("Kąty działa")
+## Najwyższe podniesienie działa (stopnie).
+@export var max_elevation_deg := 12.0
+## Najniższe opuszczenie działa (stopnie, ujemne).
+@export var max_depression_deg := -8.0
+
+@export_group("Celownik i stabilizacja")
+## Stabilizacja dwuosiowa: działo trzyma kierunek, gdy kadłub się rusza.
+@export var stabilizer_enabled := true
+## Pole widzenia celownika (stopnie). Mniej = większe przybliżenie.
+@export var sight_fov_deg := 14.0
+
+## Precyzyjne celowanie: x > 0 w prawo, y > 0 w dół, długość 0..1. Ustawia celownik.
+var fine_aim := Vector2.ZERO
+## Kamera celownika działonowego (tworzona przy starcie, jedzie razem z działem).
+var sight_camera: Camera3D
+## Obrót wieży względem kadłuba (radiany, dodatni = w lewo).
+var turret_yaw := 0.0
+## Podniesienie działa względem wieży (radiany, dodatnie = w górę).
+var gun_pitch := 0.0
+
+var _traverse_node: Node3D
+var _gun_node: Node3D
+var _traverse_rest: Transform3D
+var _gun_rest: Transform3D
+var _collision_rest: Transform3D
+## Oś obrotu wieży we współrzędnych wozu.
+var _ring_center := Vector3.ZERO
+var _rate := Vector2.ZERO
+var _target_yaw := 0.0
+var _target_pitch := 0.0
+var _previous_target := Vector2.ZERO
+## Kierunek, w który ma patrzeć działo (w świecie), pamiętany przez stabilizację.
+var _aim := Vector3.FORWARD
+
+
+func _ready() -> void:
+	_traverse_node = model.find_child(traverse_part_name, true, false) as Node3D
+	_gun_node = model.find_child(gun_part_name, true, false) as Node3D
+	if _traverse_node == null or _gun_node == null:
+		push_error("Turret: brak części \"%s\" albo \"%s\" w modelu." % [traverse_part_name, gun_part_name])
+		set_physics_process(false)
+		return
+	if not _traverse_node.is_ancestor_of(_gun_node):
+		push_warning("Turret: \"%s\" nie jest dzieckiem \"%s\" w Blenderze, działo nie obróci się z wieżą."
+				% [gun_part_name, traverse_part_name])
+	_traverse_rest = _traverse_node.transform
+	_gun_rest = _gun_node.transform
+	_ring_center = (get_parent() as Node3D).to_local(_traverse_node.global_position)
+	if turret_collision:
+		_collision_rest = turret_collision.transform
+	_aim = _hull_basis() * Vector3.BACK
+	_create_sight_camera()
+
+
+func _physics_process(delta: float) -> void:
+	var arrows := Vector2(Input.get_axis("turret_right", "turret_left"), Input.get_axis("gun_down", "gun_up"))
+	var wanted := Vector2(arrows.x * deg_to_rad(traverse_speed_deg), arrows.y * deg_to_rad(elevation_speed_deg))
+	wanted += Vector2(-fine_aim.x * deg_to_rad(fine_traverse_speed_deg), -fine_aim.y * deg_to_rad(fine_elevation_speed_deg))
+	var max_rate := Vector2(deg_to_rad(traverse_speed_deg), deg_to_rad(elevation_speed_deg))
+	_rate = _rate.move_toward(wanted, max_rate.length() / maxf(drive_spin_up_time, 0.01) * delta)
+
+	var hull := _hull_basis()
+	if stabilizer_enabled:
+		# Zadany kierunek jest w świecie: kadłub może się ruszać, a cel zostaje w miejscu.
+		var yaw := atan2(_aim.x, _aim.z) + _rate.x * delta
+		var pitch := asin(clampf(_aim.y, -1.0, 1.0)) + _rate.y * delta
+		var local := hull.inverse() * _direction(yaw, pitch)
+		_target_yaw = atan2(local.x, local.z)
+		var in_turret := Basis(Vector3.UP, -_target_yaw) * local
+		_target_pitch = atan2(in_turret.y, in_turret.z)
+	else:
+		_target_yaw = wrapf(_target_yaw + _rate.x * delta, -PI, PI)
+		_target_pitch += _rate.y * delta
+	_target_pitch = clampf(_target_pitch, deg_to_rad(max_depression_deg), deg_to_rad(max_elevation_deg))
+	# Po przycięciu do zakresu działa zadany kierunek też jest przycinany (nie "ucieka" za ogranicznik).
+	_aim = hull * (Basis(Vector3.UP, _target_yaw) * _direction(0.0, _target_pitch))
+
+	# Napędy wieży i działa: gonią zadany kierunek, ale nie szybciej niż pozwalają silniki.
+	var target_change := Vector2(wrapf(_target_yaw - _previous_target.x, -PI, PI), _target_pitch - _previous_target.y) / delta
+	_previous_target = Vector2(_target_yaw, _target_pitch)
+	var yaw_rate := clampf(target_change.x + SERVO_GAIN * wrapf(_target_yaw - turret_yaw, -PI, PI), -max_rate.x, max_rate.x)
+	var pitch_rate := clampf(target_change.y + SERVO_GAIN * (_target_pitch - gun_pitch), -max_rate.y, max_rate.y)
+	turret_yaw = wrapf(turret_yaw + yaw_rate * delta, -PI, PI)
+	gun_pitch = clampf(gun_pitch + pitch_rate * delta, deg_to_rad(max_depression_deg), deg_to_rad(max_elevation_deg))
+
+	_traverse_node.transform = _traverse_rest * Transform3D(Basis(Vector3.UP, turret_yaw))
+	_gun_node.transform = _gun_rest * Transform3D(Basis(Vector3.RIGHT, -gun_pitch))
+	if turret_collision:
+		var spin := Transform3D(Basis(Vector3.UP, turret_yaw), _ring_center) * Transform3D(Basis(), -_ring_center)
+		turret_collision.transform = spin * _collision_rest
+
+
+## Kierunek lufy w świecie (z prawdziwych kątów wieży i działa).
+func get_gun_direction() -> Vector3:
+	return _hull_basis() * (Basis(Vector3.UP, turret_yaw) * _direction(0.0, gun_pitch))
+
+
+func _hull_basis() -> Basis:
+	return model.global_basis.orthonormalized()
+
+
+## Kierunek z kątów: obrót wokół pionu (od osi +Z) i podniesienie.
+static func _direction(yaw: float, pitch: float) -> Vector3:
+	return Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+
+
+func _create_sight_camera() -> void:
+	sight_camera = Camera3D.new()
+	sight_camera.name = "GunnerSight"
+	sight_camera.fov = sight_fov_deg
+	sight_camera.near = 0.05
+	_gun_node.add_child(sight_camera)
+	var sight_position := _gun_node.global_position
+	var sight_part := model.find_child(sight_part_name, true, false) as MeshInstance3D
+	if sight_part and sight_part.mesh:
+		var box := sight_part.mesh.get_aabb()
+		var front := Vector3(box.get_center().x, box.get_center().y, box.end.z + 0.05)
+		sight_position = sight_part.global_transform * front
+	# Kamera patrzy wzdłuż działa (przód modelu to +Z, a kamera patrzy w swoje -Z).
+	sight_camera.transform = Transform3D(Basis(Vector3.UP, PI), _gun_node.to_local(sight_position))

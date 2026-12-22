@@ -23,8 +23,16 @@ Gra o kołowych wozach bojowych, które projektujesz w Blenderze. Silnik: **Godo
 | prawy przycisk myszy + ruch myszą | obrót kamery wokół wozu |
 | kółko myszy | przybliżenie / oddalenie kamery |
 | C | kamera wraca za wóz |
+| strzałki ← → | obrót wieży (32°/s) |
+| strzałki ↑ ↓ | podnoszenie i opuszczanie działa (51°/s) |
+| X | celownik działonowego / powrót do kamery za wozem |
+| prawy przycisk myszy w celowniku | precyzyjne celowanie: im dalej odsuniesz mysz, tym szybciej (do 8°/s i 12°/s) |
 
-Strzałki są zarezerwowane dla wieży (następny etap).
+Działo ma stabilizację dwuosiową: trzyma kierunek, gdy kadłub skręca albo buja się na nierównościach.
+
+## Wieża
+
+W Blenderze `Turret 2` (górna część z działem) musi być dzieckiem `Turret 1` (dolna część), a każda część wieży dzieckiem jednej z nich. Szybkości, kąty działa i stabilizację zmienisz w Godocie: otwórz `scenes/tank.tscn`, kliknij węzeł **Turret** i zmieniaj wartości w panelu **Inspector** (np. **Kąty działa → Max Elevation Deg**).
 
 ## Jak uruchomić (Windows)
 
@@ -88,6 +96,8 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `scripts/tank.gd` | fizyka wozu: zawieszenie, napęd, opony, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem |
 | `scripts/hud.gd` | licznik prędkości |
+| `scripts/turret.gd` | wieża, działo i stabilizacja |
+| `scripts/gunner_sight.gd` | celownik działonowego |
 | `scripts/vehicle_paint.gd` | malowanie części, które nie mają koloru z Blendera |
 | `materials/` | materiały (kolory) wozu |
 | `scenes/main.tscn` | główna scena gry |
@@ -96,6 +106,7 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `tests/drive_test.gd` | automatyczny test jazdy (dla programisty) |
 | `tests/camera_test.gd` | automatyczny test kamery (dla programisty) |
 | `tests/paint_test.gd` | automatyczny test malowania (dla programisty) |
+| `tests/turret_test.gd` | automatyczny test wieży i celownika (dla programisty) |
 
 Testy uruchamia się bez okna:
 
@@ -103,4 +114,5 @@ Testy uruchamia się bez okna:
 godot --headless --path . --fixed-fps 120 res://tests/drive_test.tscn
 godot --headless --path . --fixed-fps 60 res://tests/camera_test.tscn
 godot --headless --path . res://tests/paint_test.tscn
+godot --headless --path . --fixed-fps 120 res://tests/turret_test.tscn
 ```
