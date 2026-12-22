@@ -8,6 +8,7 @@ Gra o kołowych wozach bojowych, które projektujesz w Blenderze. Silnik: **Godo
 - Skręt burtowy jak w AMX-10RC: żadne koło nie skręca, wóz obraca się różnicą prędkości lewej i prawej burty. Na postoju obraca się w miejscu (ok. 30°/s).
 - Każde z 8 kół ma własną sprężynę i amortyzator. Koła podnoszą się o 15 cm i opadają o 20 cm względem pozycji z modelu, i kręcą się zgodnie z jazdą.
 - Kamera jedzie za wozem. Myszą można ją obracać wokół wozu i przybliżać (np. żeby obejrzeć pracę kół z bliska).
+- Kolory z Blendera są przenoszone do gry. Części bez koloru gra maluje sama (oliwkowy pancerz, czarne opony, ciemny metal).
 - Mapa testowa: progi, kłody, kamienie, rampa z platformą, skocznia, podjazd 22° i zbocze 15°.
 
 ## Sterowanie
@@ -48,6 +49,34 @@ Gra szuka w modelu obiektów o tych nazwach:
 
 Przód wozu to oś -Y w Blenderze.
 
+## Kolory
+
+Kolory i tekstury nadane w Blenderze trafiają do gry bez zmian.
+
+Części, które w Blenderze nie mają żadnego materiału, gra maluje sama według nazwy, żeby nic nie zostało białe:
+
+| Początek nazwy części | Kolor w grze |
+|---|---|
+| `Kolo` | czarna opona, oliwkowa felga |
+| `Zawieszenie`, `Granat Dymny`, `Stacja Meteo`, `Chlodnic…`, `Haki` | ciemny metal |
+| `Antena`, `Czujniki laseru`, `Dalmierz` | czarny |
+| `Swiatlo rear` | czerwony |
+| `Swiatlo` | szkło |
+| wszystko inne | oliwkowy pancerz |
+
+Jeśli w Blenderze nazwiesz materiał jak w tabeli poniżej, niepomalowane części tego typu dostaną ten sam materiał. Wystarczy np. pomalować sam kadłub materiałem **Pancerz**, a wieża, lufa, włazy i felgi kół dostaną ten sam kolor.
+
+| Nazwa materiału w Blenderze | Gdzie trafia sama |
+|---|---|
+| **Pancerz** | wszystkie części spoza listy niżej + felgi kół |
+| **Guma** | opony kół |
+| **Metal** | zawieszenie, granaty dymne, stacja meteo, chłodnice, haki |
+| **Czarny** | anteny, czujniki laseru, dalmierz |
+| **Szklo** | światła przednie |
+| **Czerwony** | światła tylne |
+
+Materiał z Blendera o nazwie **Termowizja** gra zamienia na swoje szkło kamery termowizyjnej (ciemne, lustrzane, z fioletowo-zielonym połyskiem). Tego efektu nie da się przenieść z Blendera.
+
 ## Ustawienia jazdy
 
 Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepność, szybkość skrętu) da się zmienić bez programowania: w Godocie otwórz `scenes/tank.tscn`, kliknij węzeł **Tank** i zmieniaj wartości w panelu **Inspector** po prawej. Po najechaniu myszką na nazwę pojawia się opis po polsku.
@@ -59,15 +88,19 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 | `scripts/tank.gd` | fizyka wozu: zawieszenie, napęd, opony, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem |
 | `scripts/hud.gd` | licznik prędkości |
+| `scripts/vehicle_paint.gd` | malowanie części, które nie mają koloru z Blendera |
+| `materials/` | materiały (kolory) wozu |
 | `scenes/main.tscn` | główna scena gry |
 | `scenes/tank.tscn` | wóz (model + fizyka) |
 | `scenes/test_track.tscn` | mapa testowa |
 | `tests/drive_test.gd` | automatyczny test jazdy (dla programisty) |
 | `tests/camera_test.gd` | automatyczny test kamery (dla programisty) |
+| `tests/paint_test.gd` | automatyczny test malowania (dla programisty) |
 
 Testy uruchamia się bez okna:
 
 ```
 godot --headless --path . --fixed-fps 120 res://tests/drive_test.tscn
 godot --headless --path . --fixed-fps 60 res://tests/camera_test.tscn
+godot --headless --path . res://tests/paint_test.tscn
 ```

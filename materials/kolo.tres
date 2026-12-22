@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/wheel.gdshader" id="1_qkjii"]
+
+[resource]
+resource_name = "Kolo"
+render_priority = 0
+shader = ExtResource("1_qkjii")
+shader_parameter/rim_radius = 0.33
+shader_parameter/axle = Vector3(0, 1, 0)

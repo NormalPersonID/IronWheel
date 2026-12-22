@@ -1,0 +1,21 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[sub_resource type="Gradient" id="Gradient_v73e3"]
+colors = PackedColorArray(0.8, 0.8, 0.78, 1, 1, 1, 1, 1)
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_gh08j"]
+frequency = 0.02
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_wg6t0"]
+noise = SubResource("FastNoiseLite_gh08j")
+color_ramp = SubResource("Gradient_v73e3")
+seamless = true
+
+[resource]
+resource_name = "Pancerz"
+albedo_color = Color(0.34, 0.36, 0.23, 1)
+albedo_texture = SubResource("NoiseTexture2D_wg6t0")
+roughness = 0.8
+uv1_scale = Vector3(0.4, 0.4, 0.4)
+uv1_triplanar = true
