@@ -8,7 +8,8 @@ extends RefCounted
 const MAX_DECALS := 40
 
 static var _soft_texture: Texture2D
-static var _decals: Array[Decal] = []
+## Ślady po trafieniach (bez typu, bo mogą tu być ślady już usunięte razem z mapą).
+static var _decals: Array = []
 
 
 ## Błysk, płomień, dym z wylotu lufy i kurz podniesiony z ziemi pod lufą.
@@ -215,9 +216,10 @@ static func _scorch(world: Node, point: Vector3, normal: Vector3, size: float) -
 	var y := normal.normalized()
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
 	decal.global_transform = Transform3D(Basis(x, y, x.cross(y)), point)
+	_decals = _decals.filter(is_instance_valid)
 	_decals.append(decal)
 	while _decals.size() > MAX_DECALS:
-		var oldest: Decal = _decals.pop_front()
+		var oldest: Object = _decals.pop_front()
 		if is_instance_valid(oldest):
 			oldest.queue_free()
 

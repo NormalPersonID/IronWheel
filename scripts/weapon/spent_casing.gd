@@ -10,7 +10,8 @@ const MAX_CASINGS := 25
 ## Jak długo łuska ignoruje własny wóz po wyrzuceniu (s).
 const IGNORE_TANK_TIME := 0.3
 
-static var _alive: Array[SpentCasing] = []
+## Leżące łuski (bez typu, bo mogą tu być już usunięte łuski, które znikły same po czasie).
+static var _alive: Array = []
 
 
 ## Tworzy łuskę z modelem `mesh_source` (łuska z Blendera) i wyrzuca ją z daną prędkością.
@@ -49,9 +50,10 @@ static func eject(world: Node, mesh_source: MeshInstance3D, tank: PhysicsBody3D,
 	casing.get_tree().create_timer(LIFETIME).timeout.connect(func() -> void:
 		if is_instance_valid(casing):
 			casing.queue_free())
+	_alive = _alive.filter(is_instance_valid)
 	_alive.append(casing)
 	while _alive.size() > MAX_CASINGS:
-		var oldest: SpentCasing = _alive.pop_front()
+		var oldest: Object = _alive.pop_front()
 		if is_instance_valid(oldest):
 			oldest.queue_free()
 	return casing

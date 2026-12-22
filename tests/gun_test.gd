@@ -31,6 +31,7 @@ func _run() -> void:
 	await _test_hit_on_target()
 	await _test_hold_to_fire()
 	await _test_empty_magazine()
+	await _test_many_casings()
 
 	print("")
 	print("RESULT: ", "PASS" if failures.is_empty() else "FAIL (%d)" % failures.size())
@@ -120,6 +121,21 @@ func _test_empty_magazine() -> void:
 	gun.fire()
 	print("== Pusty magazynek: naboje %d, stan: %s" % [gun.rounds, gun.status_text()])
 	_check(gun.rounds == 0 and gun.status_text() == "BRAK AMUNICJI", "strzał bez amunicji")
+
+
+## Łuski, które znikły same (po czasie), nie mogą psuć wyrzucania kolejnych (zgłoszenie użytkownika).
+func _test_many_casings() -> void:
+	for casing in main.find_children("*", "SpentCasing", true, false):
+		casing.free()
+	var at := Transform3D(Basis(), Vector3(0, 30, -300))
+	for i in SpentCasing.MAX_CASINGS + 10:
+		var casing := SpentCasing.eject(main, null, null, at, Vector3.ZERO, Vector3.ZERO)
+		if i % 3 == 0:
+			casing.free()
+	await _wait(0.2)
+	var alive := main.find_children("*", "SpentCasing", true, false).size()
+	print("== Wiele łusek (część znikła sama): leży %d (najwyżej %d)" % [alive, SpentCasing.MAX_CASINGS])
+	_check(alive <= SpentCasing.MAX_CASINGS, "za dużo łusek")
 
 
 func _count(root: Node, type_name: String) -> int:
