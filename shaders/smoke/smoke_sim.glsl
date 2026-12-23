@@ -45,7 +45,7 @@ layout(set = 0, binding = 0, std140) uniform Params {
 	vec4 c2; // opadanie kurzu (m/s), opór liniowy (1/s), zanikanie kurzu, gęstość optyczna
 	vec4 c3; // zanikanie sadzy, czas, zanikanie przy ścianach (m), opór kwadratowy (1/m)
 	vec4 c4; // zawirowania z szumu (m/s²), skala szumu (1/m), los obszaru, ciężar kurzu
-	vec4 c5; // x: mieszanie z powietrzem (m²/s)
+	vec4 c5; // x: mieszanie z powietrzem (m²/s), yzw: jak daleko wiatr przesunął powietrze (m, dla szumu)
 } p;
 
 struct Emitter {
@@ -231,9 +231,12 @@ void main() {
 	// Nieregularne zawirowania w dymie (szum płynie z wiatrem), więc żaden kłąb nie jest gładki.
 	float smoke_here = min(s.r + s.g + s.b, 1.0);
 	if (smoke_here > 0.01) {
-		vec3 q = (w - p.wind.xyz * p.c3.y) * p.c4.y + vec3(p.c4.z, p.c3.y * 0.3, -p.c4.z);
+		// Szum płynie z powietrzem (przesunięcie od wiatru) i powoli się zmienia; dwie wielkości wirów.
+		vec3 q = (w - p.c5.yzw) * p.c4.y + vec3(p.c4.z, p.c3.y * 0.25, -p.c4.z);
 		vec3 n = vec3(value_noise(q), value_noise(q + vec3(31.4, 7.1, 0.0)), value_noise(q + vec3(0.0, 13.7, 47.2))) - 0.5;
-		v += n * 2.0 * p.c4.x * smoke_here * dt;
+		vec3 q2 = q * 2.7 + vec3(17.0, -p.c3.y * 0.4, 5.0);
+		vec3 n2 = vec3(value_noise(q2), value_noise(q2 + vec3(11.3, 23.9, 0.0)), value_noise(q2 + vec3(0.0, 5.2, 37.7))) - 0.5;
+		v += (n * 2.0 + n2) * p.c4.x * smoke_here * dt;
 	}
 
 	// Podtrzymanie zawirowań, które siatka by rozmyła (vorticity confinement).
@@ -551,7 +554,8 @@ void main() {
 	float most = 0.0;
 	for (int i = 0; i < 216; i++) {
 		vec4 s = imageLoad(scalars_in, clamp_cell(base + ivec3(i % 6, (i / 6) % 6, i / 36)));
-		most = max(most, s.r + s.g * 1.25 + s.b * 2.0);
+		// Gorący gaz też się liczy, bo świeci, nawet gdy jest w nim mało dymu.
+		most = max(most, max(s.r + s.g * 1.25 + s.b * 2.0, (s.a - 0.8) * 0.5));
 	}
 	imageStore(occupancy_out, c, vec4(most));
 }

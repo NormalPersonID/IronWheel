@@ -7,7 +7,7 @@ extends MeshInstance3D
 ## płynie z wiatrem (węzeł Wind) i opływa wozy oraz przeszkody. Jadący wóz pcha i rozgarnia dym,
 ## bo jego bryła zderzeń przesuwa powietrze w siatce.
 ##
-## Obszar (domyślnie 48 x 24 x 48 m, komórka 0,5 m) powstaje tam, gdzie pojawia się dym, i płynie z wiatrem
+## Obszar (domyślnie ok. 34 x 17 x 34 m, komórka 0,35 m) powstaje tam, gdzie pojawia się dym, i płynie z wiatrem
 ## razem z dymem (przesuwa się o całe komórki), więc dym nie dochodzi do jego ściany. Źródła dymu,
 ## które jeszcze działają (np. dymiąca lufa), zostają w obszarze. Gdy dym się rozwieje, obszar
 ## łagodnie znika. Kolejne strzały w pobliżu dodają dym do tego samego obszaru.
@@ -27,7 +27,7 @@ const GROUP_HEIGHT := 4
 const EXTINCTION := 1.5
 
 ## Rozmiar komórki siatki (m). Mniejsza = dokładniej, ale wolniej.
-var cell_size := 0.5
+var cell_size := 0.35
 ## Iteracje liczenia ciśnienia (więcej = dym lepiej opływa przeszkody).
 var pressure_iterations := 24
 ## Wypór ciepłego gazu (m/s² na jednostkę ciepła).
@@ -35,7 +35,7 @@ var buoyancy := 2.5
 ## Podtrzymanie zawirowań (kłębienie się dymu).
 var vorticity := 1.2
 ## Nieregularne zawirowania z szumu (m/s²) i ich wielkość (1/m, 0,3 = kłęby po ok. 3 m).
-var turbulence := 5.0
+var turbulence := 8.0
 var turbulence_scale := 0.22
 ## Mieszanie dymu z powietrzem (m²/s): chmura rośnie i rzednie.
 var mixing := 0.3
@@ -43,6 +43,8 @@ var mixing := 0.3
 var smoke_fade := 0.035
 var dust_fade := 0.05
 var soot_fade := 0.04
+## Jak szybko stygnie bardzo gorący gaz (świecący ogień w chmurze gaśnie w ok. 0,1 s).
+var cooling := 14.0
 ## Prędkość opadania kurzu (m/s) i jak bardzo kurz ciągnie powietrze w dół.
 var dust_settling := 0.12
 var dust_weight := 0.3
@@ -58,6 +60,9 @@ var _ground_y := 0.0
 var _emitters: Array[Dictionary] = []
 var _flash := {}
 var _drift := Vector3.ZERO
+## Jak daleko wiatr przesunął powietrze od powstania obszaru (plus losowy początek). Drobne kłęby
+## z szumu płyną dokładnie tak, a nie TIME * wiatr (to przy zmiennym wietrze rozpędzało szum).
+var _noise_drift := Vector3(randf(), randf(), randf()) * 200.0
 var _shift := Vector3i.ZERO
 var _seed := randf() * 100.0
 var _retire := -1.0
@@ -73,7 +78,7 @@ var _textures_bound := false
 
 ## Obszar dymu, który obejmuje `point`, albo nowy obszar o środku w `center` (poziomo) postawiony na ziemi.
 ## Zwraca null, gdy dymu nie da się symulować (brak RenderingDevice).
-static func at(world: Node, point: Vector3, center: Vector3, size := Vector3(48, 24, 48)) -> SmokeField:
+static func at(world: Node, point: Vector3, center: Vector3, size := Vector3(33, 16, 33)) -> SmokeField:
 	if RenderingServer.get_rendering_device() == null or not world.is_inside_tree():
 		return null
 	_fields = _fields.filter(func(field) -> bool: return is_instance_valid(field) and not field.is_queued_for_deletion())
@@ -112,10 +117,11 @@ func contains(point: Vector3, margin := 7.0) -> bool:
 ## - smoke, dust, soot, heat (ile na sekundę), flat (1 = rozchodzi się tylko poziomo, np. podmuch po ziemi),
 ## - jitter (losowe zawirowania, m/s), expand (rozprężanie gazu, 1/s), fade_out (źródło słabnie do końca),
 ## - seed (dowolna liczba): inny układ kłębów w tym źródle (podaj losową, żeby każdy strzał był inny),
+## - delay (s): źródło zaczyna działać dopiero po tym czasie,
 ## - follow (Node3D): źródło jedzie z węzłem (from/to w jego układzie).
 func add_emitter(settings: Dictionary) -> void:
 	var emitter := settings.duplicate()
-	emitter.age = 0.0
+	emitter.age = -float(settings.get("delay", 0.0))
 	if emitter.has("follow"):
 		var node: Node3D = emitter.follow
 		emitter.local_from = node.global_transform.affine_inverse() * (emitter.from as Vector3)
@@ -140,6 +146,8 @@ func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	box.size = extent
 	mesh = box
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Obszar skacze o całe komórki razem z danymi na karcie: wygładzanie ruchu rozjechałoby jedno z drugim.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	visible = false
 	_material = ShaderMaterial.new()
 	_material.shader = RENDER_SHADER
@@ -150,8 +158,6 @@ func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	_material.set_shader_parameter(&"domain_size", extent)
 	_material.set_shader_parameter(&"extinction", EXTINCTION)
 	_material.set_shader_parameter(&"occupancy_block", cell_size * SmokeGpu.OCCUPANCY_BLOCK)
-	# Każdy obszar ma inny wycinek szumu, więc drobne kłęby nie powtarzają się przy kolejnych strzałach.
-	_material.set_shader_parameter(&"noise_offset", Vector3(randf(), randf(), randf()) * 200.0)
 	material_override = _material
 	world.add_child(self)
 	global_position = _corner + extent * 0.5
@@ -180,6 +186,10 @@ func _process(delta: float) -> void:
 		_material.set_shader_parameter(&"occupancy", _gpu.occupancy_view)
 		_textures_bound = true
 	var dt := minf(delta, 1.0 / 30.0)
+	if dt <= 0.0:
+		# Gra zatrzymana (np. Engine.time_scale = 0): dym stoi, ale dalej jest rysowany.
+		_update_material(0.0)
+		return
 	_time += dt
 	if _retire >= 0.0:
 		_retire += dt
@@ -210,6 +220,7 @@ func _start_retiring() -> void:
 ## Obszar płynie z wiatrem (poziomo, o całe komórki), ale nie zostawia za sobą działających źródeł dymu.
 func _follow_wind(dt: float) -> void:
 	var wind := Wind.velocity()
+	_noise_drift += wind * dt
 	_drift += Vector3(wind.x, 0.0, wind.z) * dt
 	_shift = Vector3i.ZERO
 	for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
@@ -245,6 +256,8 @@ func _keeps_emitters(axis: int, cells: int) -> bool:
 
 
 func _update_material(dt: float) -> void:
+	_material.set_shader_parameter(&"corner", _corner)
+	_material.set_shader_parameter(&"noise_drift", _noise_drift)
 	if is_instance_valid(_sun):
 		_material.set_shader_parameter(&"sun_direction", _sun.global_basis.z.normalized())
 		_material.set_shader_parameter(&"sun_color", _sun.light_color)
@@ -253,7 +266,7 @@ func _update_material(dt: float) -> void:
 	if not _flash.is_empty():
 		_flash.time -= dt
 		var strength := clampf(_flash.time / _flash.duration, 0.0, 1.0)
-		flash_color = _flash.color * strength * strength
+		flash_color = _flash.color * strength * strength * strength
 		_material.set_shader_parameter(&"flash_position", Vector4(_flash.position.x, _flash.position.y,
 				_flash.position.z, _flash.range))
 		if _flash.time <= 0.0:
@@ -270,11 +283,11 @@ func _pack_params(dt: float, emitter_count: int, box_count: int) -> PackedByteAr
 		_corner.x, _corner.y, _corner.z, cell_size,
 		wind.x, wind.y, wind.z, dt,
 		sun_direction.x, sun_direction.y, sun_direction.z, _ground_y,
-		buoyancy, vorticity, smoke_fade, 8.0,
+		buoyancy, vorticity, smoke_fade, cooling,
 		dust_settling, 0.5, dust_fade, EXTINCTION,
 		soot_fade, _time, 4.0, 0.04,
 		turbulence, turbulence_scale, _seed, dust_weight,
-		mixing, 0.0, 0.0, 0.0,
+		mixing, _noise_drift.x, _noise_drift.y, _noise_drift.z,
 	]).to_byte_array())
 	return bytes
 
@@ -285,6 +298,10 @@ func _pack_emitters(dt: float) -> PackedByteArray:
 	for emitter in _emitters:
 		var duration: float = emitter.get("duration", 0.1)
 		if emitter.age >= duration:
+			continue
+		if emitter.age < 0.0:
+			emitter.age += dt
+			alive.append(emitter)
 			continue
 		var from: Vector3 = emitter.from
 		var to: Vector3 = emitter.get("to", from)

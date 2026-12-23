@@ -47,6 +47,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scenes/target_vehicle.tscn`, `shaders/heat.gdshader` | cel z ciepłem widocznym w termowizji (etap 5) |
 | `scripts/weapon/main_gun.gd`, `projectile.gd`, `spent_casing.gd`, `weapon_effects.gd`, `shaders/tracer_trail.gdshader` | działo 75 mm: strzał, pocisk ze smugą, łuski, efekty (etap 6) |
 | `scripts/effects/smoke_field.gd`, `scripts/effects/smoke_gpu.gd`, `shaders/smoke/smoke_sim.glsl`, `shaders/smoke/smoke_render.gdshader` | dym objętościowy: obszar dymu, jego zasoby na karcie graficznej, symulacja gazu (shader obliczeniowy) i rysowanie promieniami (etap 6) |
+| `shaders/effects/flash.gdshader` | błysk ognia (wylot lufy, trafienie) z kształtem z szumu, każdy inny (etap 6) |
 | `scripts/environment/wind.gd` | węzeł `Wind` na mapie: wiatr dla dymu i kurzu (globalny parametr shaderów `wind_velocity`) |
 | `tools/capture/effects_capture.gd` | zrzut ekranu efektów strzału, opis w „Testy” |
 | `materials/*.tres`, `shaders/*.gdshader` | materiały gry (pancerz, koło, termowizja, ...), siatka ziemi |
@@ -94,6 +95,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 **Działo i efekty (etap 6, `scripts/weapon/`, `scripts/effects/`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md).
 - Dym i kurz to symulacja gazu (`SmokeField`). Nowe źródło dymu dodaje się przez `SmokeField.at(świat, punkt, środek_obszaru)` i `add_emitter({...})` (klucze opisane w kodzie). `at()` zwraca null bez RenderingDevice (np. testy bez okna), więc kod efektów musi to sprawdzać.
 - Wszystko, co dotyka RenderingDevice, robi `SmokeGpu` przez `RenderingServer.call_on_render_thread`. Godot może renderować w osobnym wątku (u użytkownika tak było i dawało tysiące błędów `uniform_set_create`), więc: nie wywołuj RenderingDevice z głównego wątku, materiał dostaje `Texture3DRD` dopiero po `SmokeGpu.ready`, a przed zwolnieniem tekstur materiał przestaje ich używać. Sprawdzaj zmiany także z `--render-thread separate`.
+- Programowy Vulkan (lavapipe) rysuje dym bardzo wolno (kilka sekund na klatkę przy kilku obszarach). Długie testy obciążeniowe z oknem rób krótkie (kilka strzałów) i z `timeout`.
 - Plik `.glsl` ma kilka wersji (`#[versions]`, w kodzie potrzebna linia `#VERSION_DEFINES`). Po zmianie `.glsl` uruchom import (`godot --headless --path . --import`), bo uruchomienie ze `--script` nie importuje plików na nowo.
 - Wiatr pochodzi z węzła `Wind` na mapie. Mapa bez tego węzła jest bezwietrzna.
 - Własny ogień przy wylocie ma warstwę `Turret.OWN_VEHICLE_LAYER` (20), więc nie widać go w celowniku strzelającego.
@@ -129,7 +131,7 @@ godot --path . --display-driver x11 --rendering-driver vulkan --fixed-fps 60 --r
       --script tools/capture/effects_capture.gd -- /tmp/muzzle.png muzzle
 ```
 
-- Widoki: `muzzle` (bok wozu), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
+- Widoki: `muzzle` (bok wozu), `flash` (klatki 1–9: sam ogień), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `orbit` (czas staje, kamera obiega dym), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
 - Najpierw uruchom import (patrz wyżej), inaczej nowe shadery obliczeniowe mogą być nieaktualne.
 - Potrzebny jest serwer X (Xvfb, np. `DISPLAY=:99`) i sterownik Vulkan lavapipe z Mesy (`mesa-vulkan-drivers`, `VK_ICD_FILENAMES` wskazuje jego plik `lvp_icd.json`). Jeden zrzut trwa 2–5 minut.
 - Jeśli w piaskownicy nie ma roota: pobierz pakiety RPM/DEB (Xvfb, xkbcomp, mesa-vulkan-drivers i ich biblioteki), rozpakuj je do katalogu poza repo i ustaw `LD_LIBRARY_PATH`. Xvfb ma wpisaną na stałe ścieżkę do `xkbcomp`, więc trzeba mu podać `-xkbdir` i podmienić tę ścieżkę w pliku (albo zrobić dowiązanie w tym miejscu).

@@ -6,11 +6,13 @@ extends SceneTree
 ## Widoki: muzzle (bok wozu przy strzale), impact (cel na 200 m), ground (trafienie w ziemię 120 m przed wozem),
 ## sight (celownik działonowego, zoom 4x, strzał w cel na 200 m), thermal (to samo w termowizji),
 ## chase (zza wozu, jak kamera w grze), drive (strzał do przodu, potem wóz wjeżdża w dym),
-## wind (z daleka przez 15 s: dym płynie z wiatrem i unosi się).
+## wind (z daleka przez 15 s: dym płynie z wiatrem i unosi się), flash (bok wozu, klatki 1-9: sam ogień),
+## orbit (1 s po strzale czas staje, a kamera obiega dym: wygląd nie może zależeć od strony).
 
 const FRAMES := [2, 5, 12, 30, 90, 240]
 const DRIVE_FRAMES := [10, 50, 90, 130, 180, 240]
 const WIND_FRAMES := [5, 60, 180, 360, 600, 900]
+const FLASH_FRAMES := [1, 2, 3, 4, 6, 9]
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -74,7 +76,17 @@ func _initialize() -> void:
 	for i in 30:
 		await process_frame
 	gun.fire()
-	var frames: Array = DRIVE_FRAMES if view == "drive" else WIND_FRAMES if view == "wind" else FRAMES
+	if view == "orbit":
+		await _orbit(gun.get_muzzle_position() + tank.global_basis.z * 6.0 + Vector3.UP * 1.0, camera, out)
+		return
+	var frames: Array = FRAMES
+	match view:
+		"drive":
+			frames = DRIVE_FRAMES
+		"wind":
+			frames = WIND_FRAMES
+		"flash":
+			frames = FLASH_FRAMES
 	var frame := 0
 	var shots: Array[Image] = []
 	while shots.size() < frames.size():
@@ -84,6 +96,28 @@ func _initialize() -> void:
 			Input.action_press(&"drive_forward")
 		if frame in frames:
 			shots.append(root.get_texture().get_image())
+	_save_sheet(shots, out)
+	quit()
+
+
+## Czas staje 1 s po strzale, a kamera robi 6 zdjęć dookoła dymu z odległości 16 m.
+func _orbit(center: Vector3, camera: Camera3D, out: String) -> void:
+	for i in 60:
+		await process_frame
+	Engine.time_scale = 0.0
+	var shots: Array[Image] = []
+	for k in 6:
+		var angle := TAU * k / 6.0
+		camera.global_position = center + Vector3(sin(angle), 0.0, cos(angle)) * 16.0 + Vector3.UP * 3.0
+		camera.look_at(center + Vector3.UP * 1.5)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		shots.append(root.get_texture().get_image())
+	_save_sheet(shots, out)
+	quit()
+
+
+func _save_sheet(shots: Array[Image], out: String) -> void:
 	var w := shots[0].get_width()
 	var h := shots[0].get_height()
 	var sheet := Image.create(w * 3, h * 2, false, shots[0].get_format())
@@ -91,4 +125,3 @@ func _initialize() -> void:
 		sheet.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i((i % 3) * w, (i / 3) * h))
 	sheet.save_png(out)
 	print("ZAPISANO ", out)
-	quit()

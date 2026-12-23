@@ -105,7 +105,7 @@ func _fly(delta: float) -> void:
 		hit_collider = hit.collider
 		hit_position = hit.position
 		var armor: bool = hit.collider is Node and (hit.collider as Node).is_in_group(ARMOR_GROUP)
-		WeaponEffects.impact(get_parent(), hit.position, hit.normal, armor)
+		WeaponEffects.impact(get_parent(), hit.position, hit.normal, _velocity, armor)
 		if _dart:
 			_dart.visible = false
 		_tracer.visible = false
