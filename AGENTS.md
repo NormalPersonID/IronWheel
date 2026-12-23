@@ -46,9 +46,8 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scripts/gunner_sight.gd`, `scripts/sight_display.gd` | celownik: logika (zoom, termowizja) i rysowanie ekranu (etap 5) |
 | `scenes/target_vehicle.tscn`, `shaders/heat.gdshader` | cel z ciepłem widocznym w termowizji (etap 5) |
 | `scripts/weapon/main_gun.gd`, `projectile.gd`, `spent_casing.gd`, `weapon_effects.gd`, `shaders/tracer_trail.gdshader` | działo 75 mm: strzał, pocisk ze smugą, łuski, efekty (etap 6) |
-| `scripts/weapon/smoke_volume.gd`, `shaders/smoke_particles.gdshader`, `shaders/smoke_volume.gdshader`, `textures/smoke_atlas*.png` | dym: kłęby z atlasu poruszane wiatrem i obłoki mgły objętościowej (etap 6) |
+| `scripts/effects/smoke_field.gd`, `shaders/smoke/smoke_sim.glsl`, `shaders/smoke/smoke_render.gdshader` | dym objętościowy: symulacja gazu na karcie graficznej (shader obliczeniowy) i rysowanie promieniami (etap 6) |
 | `scripts/environment/wind.gd` | węzeł `Wind` na mapie: wiatr dla dymu i kurzu (globalny parametr shaderów `wind_velocity`) |
-| `tools/generate_smoke_atlas.py` | generuje atlas kłębów dymu i jego mapę normalnych (numpy + pillow) |
 | `tools/capture/effects_capture.gd` | zrzut ekranu efektów strzału, opis w „Testy” |
 | `materials/*.tres`, `shaders/*.gdshader` | materiały gry (pancerz, koło, termowizja, ...), siatka ziemi |
 | `tests/*.tscn` + `.gd` | automatyczne testy uruchamiane bez okna |
@@ -92,7 +91,11 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 
 **Wieża (etap 4, `scripts/turret.gd`, `scripts/turret_grouping.gd`, `scripts/gunner_sight.gd`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md).
 
-**Działo i efekty (etap 6, `scripts/weapon/`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md). Dym i kurz biorą wiatr z węzła `Wind` na mapie. Mapa bez tego węzła jest bezwietrzna. Efekty, które nie mogą być widoczne w celowniku strzelającego (własny ogień i dym z wylotu), dostają warstwę `Turret.OWN_VEHICLE_LAYER` (20).
+**Działo i efekty (etap 6, `scripts/weapon/`, `scripts/effects/`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md).
+- Dym i kurz to symulacja gazu (`SmokeField`). Nowe źródło dymu dodaje się przez `SmokeField.at(świat, punkt, środek_obszaru)` i `add_emitter({...})` (klucze opisane w kodzie). `at()` zwraca null bez RenderingDevice (np. testy bez okna), więc kod efektów musi to sprawdzać.
+- Plik `.glsl` ma kilka wersji (`#[versions]`, w kodzie potrzebna linia `#VERSION_DEFINES`). Po zmianie `.glsl` uruchom import (`godot --headless --path . --import`), bo uruchomienie ze `--script` nie importuje plików na nowo.
+- Wiatr pochodzi z węzła `Wind` na mapie. Mapa bez tego węzła jest bezwietrzna.
+- Własny ogień przy wylocie ma warstwę `Turret.OWN_VEHICLE_LAYER` (20), więc nie widać go w celowniku strzelającego.
 
 **Akcje klawiszy (`project.godot`):**
 - jazda: `drive_forward` W, `drive_backward` S, `turn_left` A, `turn_right` D, `brake` Spacja, `reset_vehicle` R,
@@ -125,7 +128,8 @@ godot --path . --display-driver x11 --rendering-driver vulkan --fixed-fps 60 --r
       --script tools/capture/effects_capture.gd -- /tmp/muzzle.png muzzle
 ```
 
-- Widoki: `muzzle` (bok wozu), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
+- Widoki: `muzzle` (bok wozu), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
+- Najpierw uruchom import (patrz wyżej), inaczej nowe shadery obliczeniowe mogą być nieaktualne.
 - Potrzebny jest serwer X (Xvfb, np. `DISPLAY=:99`) i sterownik Vulkan lavapipe z Mesy (`mesa-vulkan-drivers`, `VK_ICD_FILENAMES` wskazuje jego plik `lvp_icd.json`). Jeden zrzut trwa 2–5 minut.
 - Jeśli w piaskownicy nie ma roota: pobierz pakiety RPM/DEB (Xvfb, xkbcomp, mesa-vulkan-drivers i ich biblioteki), rozpakuj je do katalogu poza repo i ustaw `LD_LIBRARY_PATH`. Xvfb ma wpisaną na stałe ścieżkę do `xkbcomp`, więc trzeba mu podać `-xkbdir` i podmienić tę ścieżkę w pliku (albo zrobić dowiązanie w tym miejscu).
 - Pomocnicze skrypty piaskownicy trzymaj poza repo (np. `../.tools`). Do repo nie dodawaj zrzutów ani bibliotek.

@@ -179,7 +179,7 @@ func _eject_casing() -> void:
 	var spin := basis.x * randf_range(-14.0, -8.0) + basis.z * randf_range(-3.0, 3.0)
 	var casing := SpentCasing.eject(body.get_parent(), _casing_mesh, body, at, velocity, spin)
 	WeaponEffects.casing_puff(body.get_parent(), at.origin + basis.y * 0.25, basis.y)
-	WeaponEffects.barrel_smoke(casing)
+	WeaponEffects.smoulder(casing, 3.0, 0.5)
 
 
 func _set_recoil(distance: float) -> void:

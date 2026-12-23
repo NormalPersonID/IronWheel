@@ -4,9 +4,11 @@ extends SceneTree
 ##
 ## Uruchomienie: godot --path . --fixed-fps 60 --resolution 960x540 --script tools/capture/effects_capture.gd -- <plik.png> [widok]
 ## Widoki: muzzle (bok wozu przy strzale), impact (cel na 200 m), ground (trafienie w ziemię 120 m przed wozem),
-## sight (celownik działonowego, zoom 4x, strzał w cel na 200 m), thermal (to samo w termowizji).
+## sight (celownik działonowego, zoom 4x, strzał w cel na 200 m), thermal (to samo w termowizji),
+## chase (zza wozu, jak kamera w grze), drive (strzał do przodu, potem wóz wjeżdża w dym).
 
 const FRAMES := [2, 5, 12, 30, 90, 240]
+const DRIVE_FRAMES := [10, 50, 90, 130, 180, 240]
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -25,6 +27,8 @@ func _initialize() -> void:
 	var aim_point := target.global_position + Vector3.UP * 1.3
 	if view == "ground":
 		aim_point = Vector3(8, 0, 120)
+	elif view == "drive":
+		aim_point = tank.global_position + tank.global_basis.z * 300.0 + Vector3.UP * 2.0
 	tank.get_node("Turret").aim_at(aim_point)
 	for i in 90:
 		await process_frame
@@ -37,6 +41,15 @@ func _initialize() -> void:
 			camera.fov = 35
 			camera.global_position = aim_point + Vector3(-30, 7, -22)
 			camera.look_at(aim_point + Vector3.UP * 3.0)
+		"chase":
+			camera.fov = 60
+			camera.global_position = tank.global_position - tank.global_basis.z * 13.0 + Vector3.UP * 5.5
+			camera.look_at(tank.global_position + tank.global_basis.z * 12.0 + Vector3.UP * 1.5)
+		"drive":
+			camera.fov = 55
+			var muzzle: Vector3 = gun.get_muzzle_position()
+			camera.global_position = muzzle + tank.global_basis.x * -24.0 + tank.global_basis.z * 6.0 + Vector3.UP * 2.0
+			camera.look_at(muzzle + tank.global_basis.z * 6.0)
 		_:
 			camera.fov = 50
 			var muzzle: Vector3 = gun.get_muzzle_position()
@@ -55,12 +68,15 @@ func _initialize() -> void:
 	for i in 30:
 		await process_frame
 	gun.fire()
+	var frames: Array = DRIVE_FRAMES if view == "drive" else FRAMES
 	var frame := 0
 	var shots: Array[Image] = []
-	while shots.size() < FRAMES.size():
+	while shots.size() < frames.size():
 		await RenderingServer.frame_post_draw
 		frame += 1
-		if frame in FRAMES:
+		if view == "drive" and frame == 20:
+			Input.action_press(&"drive_forward")
+		if frame in frames:
 			shots.append(root.get_texture().get_image())
 	var w := shots[0].get_width()
 	var h := shots[0].get_height()

@@ -121,10 +121,10 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
   - animuje cofnięcie lufy oraz klapę (otwarcie, wyrzut łuski, zamknięcie).
 - `projectile.gd`: lot z grawitacją i oporem `drag·v²`, w każdym kroku fizyki promień od starej do nowej pozycji, więc pocisk nie przelatuje przez przeszkody. Widać go jako kropkę smugacza (stała wielkość na ekranie, zależna od odległości i zoomu) i smugę (wstęga z `ImmediateMesh` i `shaders/tracer_trail.gdshader`): świeży ślad świeci na pomarańczowo, starszy przechodzi w dym i znika po 0,6 s. Model lotki z Blendera (`pocisk APFSDS`) leci z pociskiem.
 - `weapon_effects.gd`: jednorazowe efekty (szczegóły niżej, w „Efekty strzału”):
-  - przy wylocie: stożek ognia, błysk, światło, które rozjaśnia dym na żółto, dym gnany wiatrem, kurz spod lufy, potem dymiąca lufa,
-  - płatki sabotu, dymek z komory łusek,
+  - przy wylocie: stożek ognia, kula ognia, błysk światła, dym objętościowy z lufy, kurz poderwany podmuchem, potem dymiąca lufa,
+  - płatki sabotu, dymek z komory łusek, dymiąca łuska,
   - trafienie w pancerz (grupa `cele`): smugi iskier, ogień i ciemny dym,
-  - trafienie w ziemię: grudy i gęsty kurz,
+  - trafienie w ziemię: grudy i kurz,
   - przy każdym trafieniu: ślad (Decal) i błysk światła.
 - `spent_casing.gd`: łuska jako bryła fizyczna (model `Luska` z Blendera). Przez 0,3 s ignoruje własny wóz, bo startuje w jego bryle zderzeń. W termowizji jest ciepła (`materials/heat_casing.tres`). Znika po 15 s, a naraz może leżeć najwyżej 25 łusek.
 - Kamera celownika stoi teraz na osi lufy, tuż przed wieżą, więc krzyż pokazuje dokładnie kierunek strzału (bez przesunięcia na bok). Zostaje tylko opad pocisku.
@@ -140,16 +140,21 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 
 **Efekty strzału (poprawka w etapie 6):**
 
-Użytkownik chciał efektów „jak najbardziej realistycznych”: dym objętościowy, błysk, który rozjaśnia dym na żółto, dym zależny od prędkości i kierunku wiatru, dym z lufy, przy rozsądnej wydajności (ma RX 9070 XT i Ryzen 7 7800X3D). Smuga za pociskiem mu się podobała i została bez zmian.
+Użytkownik chciał efektów „jak najbardziej realistycznych”: dym objętościowy, który reaguje z otoczeniem (nie tylko z wiatrem), mocno okrywa wóz i przesuwa się, gdy wóz w niego wjeżdża. Do tego błysk, który rozjaśnia dym na żółto, i dym z lufy. Ma RX 9070 XT i Ryzen 7 7800X3D. Smuga za pociskiem mu się podobała i została bez zmian.
 
-- **Wiatr:** węzeł `Wind` w `scenes/test_track.tscn` (`scripts/environment/wind.gd`) ustawia globalny parametr shaderów `wind_velocity` (wektor w m/s, z podmuchami). W Inspectorze są: `Speed Mps` (domyślnie 4 m/s), `Direction Deg` (60°, kierunek, w którym wieje), `Gust Strength`, `Gust Period`. Kod bierze wiatr z `Wind.velocity()`.
-- **Dym z cząsteczek:** `shaders/smoke_particles.gdshader` porusza kłęby: opór powietrza ciągnie je do prędkości wiatru, ciepły dym się unosi, a szum dodaje zawirowania. Każdy kłąb to oświetlony billboard z atlasu `textures/smoke_atlas.png` (16 kształtów po 256 px) z mapą normalnych, więc słońce i błysk oświetlają go z właściwej strony. Atlas generuje `tools/generate_smoke_atlas.py` (numpy + pillow).
-- **Mgła objętościowa:** `scripts/weapon/smoke_volume.gd` (FogVolume z `shaders/smoke_volume.gdshader`) tworzy kilka obłoków mgły objętościowej, które rosną, płyną z wiatrem i znikają. Światło błysku ma `light_volumetric_fog_energy`, więc na chwilę rozświetla mgłę na żółto. Środowisko w `scenes/test_track.tscn` ma włączoną mgłę objętościową z gęstością 0 (widać tylko te obłoki) i glow (próg 1,5) dla jasnego ognia.
-- **Wydajność:** chmura wylotu to ok. 150 dużych kłębów i 4 obłoki mgły, mgła ma siatkę 128×128×96 (`project.godot`), a efekty usuwają się same po zgaśnięciu.
-- **Celownik:** własny dym i ogień przy wylocie są na warstwie 20 (jak własny wóz), więc kamera celownika ich nie widzi. Zamiast tego ekran celownika dostaje krótki błysk (`shot_flash` w `shaders/sight_screen.gdshader`). Wcześniej własny dym zasłaniał cel na ok. 1 s. Kurz spod lufy jest widoczny, tak jak w prawdziwym wozie.
-- Odrzucone: dym tylko z mgły objętościowej (wyglądał jak jedna rozmyta plama) i małe okrągłe kłęby z poprzedniej wersji.
+Pierwsza wersja (kłęby z tekstury i obłoki mgły objętościowej Godota) wyglądała według niego „mega sztucznie” (płaska ściana z pomiętą teksturą), więc dym jest teraz symulowany jako gaz:
 
-**Podgląd efektów bez karty graficznej (dla agentów):** `tools/capture/effects_capture.gd` robi zrzut 6 klatek po strzale (2, 5, 12, 30, 90 i 240) w jednym PNG. Widoki: `muzzle`, `impact`, `ground`, `sight`. Jak go uruchomić, opisuje [AGENTS.md](../AGENTS.md) w części „Testy”.
+- **Symulacja (`scripts/effects/smoke_field.gd`, `shaders/smoke/smoke_sim.glsl`):** siatka 3D (komórka 0,5 m, obszar 48 × 22 × 48 m) liczona shaderem obliczeniowym na karcie graficznej w każdej klatce. Dym, kurz, ciemny dym (sadza) i ciepło płyną w polu prędkości powietrza. Ciśnienie (24 iteracje) sprawia, że powietrze opływa przeszkody, a wirowość jest podtrzymywana (kłęby). Ciepły gaz się unosi, kurz powoli opada, wszystko płynie z wiatrem (`Wind`). Przenoszenie MacCormacka nie rozmywa kłębów.
+- **Wiatr:** węzeł `Wind` w `scenes/test_track.tscn` (`scripts/environment/wind.gd`). W Inspectorze: `Speed Mps` (domyślnie 4 m/s), `Direction Deg` (60°, kierunek, w którym wieje: 0 = do przodu mapy, 90 = w lewo), `Gust Strength`, `Gust Period`. Kod bierze wiatr z `Wind.velocity()`, shadery z globalnego parametru `wind_velocity`.
+- **Otoczenie:** bryły zderzeń w obszarze (wozy, cele, przeszkody) są w siatce ścianą z prędkością bryły, więc jadący wóz pcha dym i ciągnie go za sobą, a dym opływa wóz. Ziemia to dno obszaru.
+- **Rysowanie (`shaders/smoke/smoke_render.gdshader`):** promień z kamery przez siatkę, światło słońca z cieniami wewnątrz chmury (osobne przejście symulacji liczy, ile słońca i nieba dociera do każdej komórki), światło nieba i ziemi, rozpraszanie do przodu (jasna obwódka pod słońce), błysk strzału (żółte rozświetlenie), żar gorącego gazu przy wylocie. Dwa szumy 3D dodają drobne kłęby i postrzępione brzegi, których siatka nie ma. Obiekty ucinają promień według bufora głębi. W termowizji dym jest prawie przezroczysty, a widać ciepło.
+- **Źródła dymu (`weapon_effects.gd`):** strumień gazu z lufy i kula, która rozpręża się za wylotem, fala podmuchu, która podrywa kurz wokół przodu wozu, dymiąca lufa i łuska (źródło jedzie z przedmiotem), dymek z komory łusek, przy trafieniu w pancerz ciemny dym, który potem się tli, a przy trafieniu w ziemię kilka nierównych wyrzutów kurzu.
+- **Obszary:** `SmokeField.at()` dokłada dym do obszaru, który obejmuje dane miejsce, albo tworzy nowy (najwyżej 4 naraz). Obszar stoi w świecie i usuwa się sam 40 s po ostatnim źródle. Bez RenderingDevice (testy bez okna, renderer Compatibility) dymu nie ma i nic się nie psuje.
+- **Wydajność:** symulacja to ok. 35 przejść po ok. 400 tys. komórek na obszar, a promień liczy tylko w części obszaru, w której może być dym. Szacunek (nie zmierzony na prawdziwej karcie): kilka milisekund na klatkę na RX 9070 XT przy dymie na cały ekran. Bez dymu obszarów nie ma, więc nic nie kosztuje. Jeśli będzie za wolno: większa komórka (`cell_size`) albo mniej iteracji ciśnienia (`pressure_iterations`) w `smoke_field.gd`.
+- **Celownik:** dym z własnego strzału zasłania celownik na ok. 1,5–2 s (tak jest w prawdziwych wozach, dlatego trafienie często obserwuje dowódca). Ogień przy wylocie jest ukryty w celowniku (warstwa 20), a ekran celownika krótko błyska (`shot_flash`). Jeśli to będzie przeszkadzać w grze, można dym w celowniku pocienić.
+- Odrzucone: dym z cząsteczek z teksturą (sztuczny), mgła objętościowa Godota (`FogVolume`, rozmyta plama w niskiej rozdzielczości), przesuwanie obszaru razem z wozem (dym ma zostać w miejscu, a wóz z niego wyjeżdża).
+
+**Podgląd efektów bez karty graficznej (dla agentów):** `tools/capture/effects_capture.gd` robi zrzut 6 klatek po strzale (2, 5, 12, 30, 90 i 240) w jednym PNG. Widoki: `muzzle`, `chase`, `drive`, `impact`, `ground`, `sight`, `thermal`. Jak go uruchomić, opisuje [AGENTS.md](../AGENTS.md) w części „Testy”.
 
 **Na później:** dalmierz i przelicznik balistyczny (poprawka na opad), dźwięk, uszkodzenia celów, uzupełnianie amunicji.
 

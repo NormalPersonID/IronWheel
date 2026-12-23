@@ -111,7 +111,4 @@ wind_velocity={
 
 [rendering]
 
-environment/volumetric_fog/volume_size=128
-environment/volumetric_fog/volume_depth=96
-
 anti_aliasing/quality/msaa_3d=2
