@@ -46,7 +46,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scripts/gunner_sight.gd`, `scripts/sight_display.gd` | celownik: logika (zoom, termowizja) i rysowanie ekranu (etap 5) |
 | `scenes/target_vehicle.tscn`, `shaders/heat.gdshader` | cel z ciepłem widocznym w termowizji (etap 5) |
 | `scripts/weapon/main_gun.gd`, `projectile.gd`, `spent_casing.gd`, `weapon_effects.gd`, `shaders/tracer_trail.gdshader` | działo 75 mm: strzał, pocisk ze smugą, łuski, efekty (etap 6) |
-| `scripts/effects/smoke_field.gd`, `shaders/smoke/smoke_sim.glsl`, `shaders/smoke/smoke_render.gdshader` | dym objętościowy: symulacja gazu na karcie graficznej (shader obliczeniowy) i rysowanie promieniami (etap 6) |
+| `scripts/effects/smoke_field.gd`, `scripts/effects/smoke_gpu.gd`, `shaders/smoke/smoke_sim.glsl`, `shaders/smoke/smoke_render.gdshader` | dym objętościowy: obszar dymu, jego zasoby na karcie graficznej, symulacja gazu (shader obliczeniowy) i rysowanie promieniami (etap 6) |
 | `scripts/environment/wind.gd` | węzeł `Wind` na mapie: wiatr dla dymu i kurzu (globalny parametr shaderów `wind_velocity`) |
 | `tools/capture/effects_capture.gd` | zrzut ekranu efektów strzału, opis w „Testy” |
 | `materials/*.tres`, `shaders/*.gdshader` | materiały gry (pancerz, koło, termowizja, ...), siatka ziemi |
@@ -93,6 +93,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 
 **Działo i efekty (etap 6, `scripts/weapon/`, `scripts/effects/`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md).
 - Dym i kurz to symulacja gazu (`SmokeField`). Nowe źródło dymu dodaje się przez `SmokeField.at(świat, punkt, środek_obszaru)` i `add_emitter({...})` (klucze opisane w kodzie). `at()` zwraca null bez RenderingDevice (np. testy bez okna), więc kod efektów musi to sprawdzać.
+- Wszystko, co dotyka RenderingDevice, robi `SmokeGpu` przez `RenderingServer.call_on_render_thread`. Godot może renderować w osobnym wątku (u użytkownika tak było i dawało tysiące błędów `uniform_set_create`), więc: nie wywołuj RenderingDevice z głównego wątku, materiał dostaje `Texture3DRD` dopiero po `SmokeGpu.ready`, a przed zwolnieniem tekstur materiał przestaje ich używać. Sprawdzaj zmiany także z `--render-thread separate`.
 - Plik `.glsl` ma kilka wersji (`#[versions]`, w kodzie potrzebna linia `#VERSION_DEFINES`). Po zmianie `.glsl` uruchom import (`godot --headless --path . --import`), bo uruchomienie ze `--script` nie importuje plików na nowo.
 - Wiatr pochodzi z węzła `Wind` na mapie. Mapa bez tego węzła jest bezwietrzna.
 - Własny ogień przy wylocie ma warstwę `Turret.OWN_VEHICLE_LAYER` (20), więc nie widać go w celowniku strzelającego.

@@ -10,18 +10,13 @@ extends MeshInstance3D
 ## Obszar (domyślnie 48 x 22 x 48 m, komórka 0,5 m) stoi w miejscu, w którym powstał dym, i znika sam,
 ## gdy dym się rozwieje. Kolejne strzały w pobliżu dodają dym do tego samego obszaru.
 ## Bez karty graficznej z RenderingDevice (np. testy bez okna) dymu nie ma, a `at()` zwraca null.
+## Zasobami na karcie graficznej zajmuje się SmokeGpu (scripts/effects/smoke_gpu.gd).
 
-const SIM_SHADER := preload("res://shaders/smoke/smoke_sim.glsl")
 const RENDER_SHADER := preload("res://shaders/smoke/smoke_render.gdshader")
-const PASSES: Array[StringName] = [&"obstacles", &"curl", &"advect_velocity", &"divergence", &"jacobi",
-		&"project", &"advect_scalars", &"correct_scalars", &"light"]
 ## Najwięcej obszarów naraz (najstarszy znika, gdy trzeba nowego).
 const MAX_FIELDS := 4
-const MAX_EMITTERS := 24
-const MAX_BOXES := 16
-const GROUP := [8, 4, 8]
-const EMITTER_FLOATS := 20
-const BOX_FLOATS := 28
+## Wysokość siatki musi być wielokrotnością grupy roboczej shadera.
+const GROUP_HEIGHT := 4
 ## Gęstość optyczna dymu (na metr przy gęstości 1). Ta sama w symulacji cieni i w rysowaniu.
 const EXTINCTION := 1.5
 
@@ -54,21 +49,11 @@ var _bounds := AABB()
 var _idle := 0.0
 var _time := 0.0
 var _material: ShaderMaterial
-var _scalars_texture := Texture3DRD.new()
-var _light_texture := Texture3DRD.new()
 var _sun: DirectionalLight3D
 var _box_shape := BoxShape3D.new()
 var _shape_bounds := {}
-
-# Zasoby na karcie graficznej (tworzone i zwalniane w wątku renderowania).
-var _rd: RenderingDevice
-var _gpu_ready := false
-var _textures := {}
-var _buffers := {}
-var _shaders := {}
-var _pipelines := {}
-var _sets := {}
-var _sampler: RID
+var _gpu: SmokeGpu
+var _textures_bound := false
 
 
 ## Obszar dymu, który obejmuje `point`, albo nowy obszar o środku w `center` (poziomo) postawiony na ziemi.
@@ -119,7 +104,7 @@ func add_emitter(settings: Dictionary) -> void:
 		emitter.local_from = node.global_transform.affine_inverse() * (emitter.from as Vector3)
 		emitter.local_to = node.global_transform.affine_inverse() * (emitter.get("to", emitter.from) as Vector3)
 	_emitters.append(emitter)
-	while _emitters.size() > MAX_EMITTERS:
+	while _emitters.size() > SmokeGpu.MAX_EMITTERS:
 		_emitters.pop_front()
 	var reach := maxf(emitter.get("radius", 1.0), maxf((emitter.get("velocity", Vector3.ZERO) as Vector3).length(),
 			emitter.get("spread", 0.0)) * 0.6) + 4.0
@@ -133,7 +118,7 @@ func add_emitter(settings: Dictionary) -> void:
 func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	name = "SmokeField"
 	_cells = Vector3i((size / cell_size).ceil())
-	_cells.y = int(ceil(_cells.y / float(GROUP[1]))) * GROUP[1]
+	_cells.y = ceili(_cells.y / float(GROUP_HEIGHT)) * GROUP_HEIGHT
 	_ground_y = _ground_height(world, center)
 	var extent := Vector3(_cells) * cell_size
 	_corner = Vector3(center.x - extent.x * 0.5, _ground_y - 1.0, center.z - extent.z * 0.5)
@@ -148,8 +133,6 @@ func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	_material.shader = RENDER_SHADER
 	# Rysowany przed innymi przezroczystymi efektami, więc ogień, iskry i smuga są widoczne w dymie.
 	_material.render_priority = -1
-	_material.set_shader_parameter(&"scalars", _scalars_texture)
-	_material.set_shader_parameter(&"light", _light_texture)
 	_material.set_shader_parameter(&"billow_noise", _detail_noise(true))
 	_material.set_shader_parameter(&"wisp_noise", _detail_noise(false))
 	_material.set_shader_parameter(&"domain_size", extent)
@@ -157,30 +140,28 @@ func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	material_override = _material
 	world.add_child(self)
 	global_position = _corner + extent * 0.5
-	_rd = RenderingServer.get_rendering_device()
-	RenderingServer.call_on_render_thread(_gpu_create)
+	_gpu = SmokeGpu.create(_cells, pressure_iterations)
 
 
 func _exit_tree() -> void:
 	_fields.erase(self)
-	_scalars_texture.texture_rd_rid = RID()
-	_light_texture.texture_rd_rid = RID()
-	if _rd:
-		var rids: Array[RID] = []
-		rids.append_array(_textures.values())
-		rids.append_array(_buffers.values())
-		rids.append_array(_shaders.values())
-		rids.append(_sampler)
-		_rd = null
-		RenderingServer.call_on_render_thread(SmokeField._gpu_free.bind(rids, RenderingServer.get_rendering_device()))
+	# Materiał przestaje używać tekstur, zanim karta graficzna je zwolni.
+	visible = false
+	_material.set_shader_parameter(&"scalars", null)
+	_material.set_shader_parameter(&"light", null)
+	material_override = null
+	if _gpu:
+		_gpu.release()
+		_gpu = null
 
 
 func _process(delta: float) -> void:
-	if not _gpu_ready:
+	if _gpu == null or not _gpu.ready:
 		return
-	if _scalars_texture.texture_rd_rid != _textures.scalars_a:
-		_scalars_texture.texture_rd_rid = _textures.scalars_a
-		_light_texture.texture_rd_rid = _textures.light
+	if not _textures_bound:
+		_material.set_shader_parameter(&"scalars", _gpu.scalars_view)
+		_material.set_shader_parameter(&"light", _gpu.light_view)
+		_textures_bound = true
 	var dt := minf(delta, 1.0 / 30.0)
 	_time += dt
 	var emitter_data := _pack_emitters(dt)
@@ -190,8 +171,9 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 	var box_data := _pack_obstacles()
-	var params := _pack_params(dt, int(emitter_data.size() / (EMITTER_FLOATS * 4.0)), int(box_data.size() / (BOX_FLOATS * 4.0)))
-	RenderingServer.call_on_render_thread(_gpu_step.bind(params, emitter_data, box_data))
+	var params := _pack_params(dt, int(emitter_data.size() / (SmokeGpu.EMITTER_FLOATS * 4.0)),
+			int(box_data.size() / (SmokeGpu.BOX_FLOATS * 4.0)))
+	_gpu.step(params, emitter_data, box_data)
 	_update_material(dt)
 	visible = true
 
@@ -301,7 +283,7 @@ func _pack_obstacles() -> PackedByteArray:
 			})
 	boxes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
 	var data := PackedFloat32Array()
-	for box in boxes.slice(0, MAX_BOXES):
+	for box in boxes.slice(0, SmokeGpu.MAX_BOXES):
 		var axes: Basis = box.axes
 		var half: Vector3 = box.half
 		var center: Vector3 = box.center
@@ -319,123 +301,6 @@ func _local_bounds(shape: Shape3D) -> AABB:
 	if not _shape_bounds.has(shape):
 		_shape_bounds[shape] = shape.get_debug_mesh().get_aabb()
 	return _shape_bounds[shape]
-
-
-# --- Wątek renderowania ---
-
-func _gpu_create() -> void:
-	var rd := RenderingServer.get_rendering_device()
-	for pass_name in PASSES:
-		var shader := rd.shader_create_from_spirv(SIM_SHADER.get_spirv(pass_name))
-		_shaders[pass_name] = shader
-		_pipelines[pass_name] = rd.compute_pipeline_create(shader)
-	for texture_name in [&"velocity_a", &"velocity_b", &"scalars_a", &"scalars_b", &"scalars_c", &"curl",
-			&"obstacles", &"light"]:
-		_textures[texture_name] = _make_texture(rd, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
-	for texture_name in [&"pressure_a", &"pressure_b", &"divergence"]:
-		_textures[texture_name] = _make_texture(rd, RenderingDevice.DATA_FORMAT_R32_SFLOAT)
-	for texture: RID in _textures.values():
-		rd.texture_clear(texture, Color(0, 0, 0, 0), 0, 1, 0, 1)
-	_buffers.params = rd.uniform_buffer_create(128)
-	_buffers.emitters = rd.storage_buffer_create(MAX_EMITTERS * EMITTER_FLOATS * 4)
-	_buffers.boxes = rd.storage_buffer_create(MAX_BOXES * BOX_FLOATS * 4)
-	var sampler_state := RDSamplerState.new()
-	sampler_state.min_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	sampler_state.mag_filter = RenderingDevice.SAMPLER_FILTER_LINEAR
-	sampler_state.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	sampler_state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	sampler_state.repeat_w = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
-	_sampler = rd.sampler_create(sampler_state)
-
-	var t := _textures
-	_sets.obstacles = _uniform_set(rd, &"obstacles", [[2, _buffers.boxes], [3, "image", t.obstacles]])
-	_sets.curl = _uniform_set(rd, &"curl", [[3, "sampler", t.velocity_a], [4, "image", t.curl]])
-	_sets.advect_velocity = _uniform_set(rd, &"advect_velocity", [[1, _buffers.emitters],
-			[3, "sampler", t.velocity_a], [4, "sampler", t.curl], [5, "sampler", t.scalars_a],
-			[6, "image", t.obstacles], [7, "image", t.velocity_b]])
-	_sets.divergence = _uniform_set(rd, &"divergence", [[1, _buffers.emitters], [3, "sampler", t.velocity_b],
-			[4, "image", t.obstacles], [5, "image", t.divergence]])
-	_sets.jacobi_ab = _uniform_set(rd, &"jacobi", [[3, "image", t.pressure_a], [4, "image", t.pressure_b],
-			[5, "image", t.divergence], [6, "image", t.obstacles]])
-	_sets.jacobi_ba = _uniform_set(rd, &"jacobi", [[3, "image", t.pressure_b], [4, "image", t.pressure_a],
-			[5, "image", t.divergence], [6, "image", t.obstacles]])
-	_sets.project = _uniform_set(rd, &"project", [[3, "sampler", t.velocity_b], [4, "image", t.pressure_a],
-			[5, "image", t.obstacles], [6, "image", t.velocity_a]])
-	_sets.advect_scalars = _uniform_set(rd, &"advect_scalars", [[3, "sampler", t.scalars_a],
-			[4, "sampler", t.velocity_a], [5, "image", t.scalars_b]])
-	_sets.correct_scalars = _uniform_set(rd, &"correct_scalars", [[1, _buffers.emitters],
-			[3, "sampler", t.scalars_a], [4, "sampler", t.scalars_b], [5, "sampler", t.velocity_a],
-			[6, "image", t.obstacles], [7, "image", t.scalars_c]])
-	_sets.light = _uniform_set(rd, &"light", [[3, "sampler", t.scalars_c], [4, "image", t.scalars_a],
-			[5, "image", t.light]])
-	_gpu_ready = true
-
-
-func _make_texture(rd: RenderingDevice, data_format: RenderingDevice.DataFormat) -> RID:
-	var texture_format := RDTextureFormat.new()
-	texture_format.texture_type = RenderingDevice.TEXTURE_TYPE_3D
-	texture_format.width = _cells.x
-	texture_format.height = _cells.y
-	texture_format.depth = _cells.z
-	texture_format.format = data_format
-	texture_format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT \
-			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
-	return rd.texture_create(texture_format, RDTextureView.new())
-
-
-## `bindings`: [nr, bufor] albo [nr, "image"/"sampler", tekstura]. Wiązanie 0 to zawsze parametry.
-func _uniform_set(rd: RenderingDevice, pass_name: StringName, bindings: Array) -> RID:
-	var uniforms: Array[RDUniform] = []
-	var params := RDUniform.new()
-	params.uniform_type = RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER
-	params.binding = 0
-	params.add_id(_buffers.params)
-	uniforms.append(params)
-	for binding: Array in bindings:
-		var uniform := RDUniform.new()
-		uniform.binding = binding[0]
-		if binding.size() == 2:
-			uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
-			uniform.add_id(binding[1])
-		elif binding[1] == "sampler":
-			uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
-			uniform.add_id(_sampler)
-			uniform.add_id(binding[2])
-		else:
-			uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_IMAGE
-			uniform.add_id(binding[2])
-		uniforms.append(uniform)
-	return rd.uniform_set_create(uniforms, _shaders[pass_name], 0)
-
-
-func _gpu_step(params: PackedByteArray, emitters: PackedByteArray, boxes: PackedByteArray) -> void:
-	var rd := RenderingServer.get_rendering_device()
-	rd.buffer_update(_buffers.params, 0, params.size(), params)
-	if not emitters.is_empty():
-		rd.buffer_update(_buffers.emitters, 0, emitters.size(), emitters)
-	if not boxes.is_empty():
-		rd.buffer_update(_buffers.boxes, 0, boxes.size(), boxes)
-	var groups := Vector3i(ceili(_cells.x / float(GROUP[0])), ceili(_cells.y / float(GROUP[1])), ceili(_cells.z / float(GROUP[2])))
-	var list := rd.compute_list_begin()
-	var steps: Array = [[&"obstacles", &"obstacles"], [&"curl", &"curl"], [&"advect_velocity", &"advect_velocity"],
-			[&"divergence", &"divergence"]]
-	for _i in int(pressure_iterations * 0.5):
-		steps.append([&"jacobi", &"jacobi_ab"])
-		steps.append([&"jacobi", &"jacobi_ba"])
-	steps.append_array([[&"project", &"project"], [&"advect_scalars", &"advect_scalars"],
-			[&"correct_scalars", &"correct_scalars"], [&"light", &"light"]])
-	for step: Array in steps:
-		rd.compute_list_bind_compute_pipeline(list, _pipelines[step[0]])
-		rd.compute_list_bind_uniform_set(list, _sets[step[1]], 0)
-		rd.compute_list_dispatch(list, groups.x, groups.y, groups.z)
-		rd.compute_list_add_barrier(list)
-	rd.compute_list_end()
-
-
-static func _gpu_free(rids: Array[RID], rd: RenderingDevice) -> void:
-	for rid in rids:
-		if rid.is_valid():
-			rd.free_rid(rid)
 
 
 # --- Pomocnicze ---
