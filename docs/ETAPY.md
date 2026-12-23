@@ -120,11 +120,11 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
   - daje impuls odrzutu wozowi,
   - animuje cofnięcie lufy oraz klapę (otwarcie, wyrzut łuski, zamknięcie).
 - `projectile.gd`: lot z grawitacją i oporem `drag·v²`, w każdym kroku fizyki promień od starej do nowej pozycji, więc pocisk nie przelatuje przez przeszkody. Widać go jako kropkę smugacza (stała wielkość na ekranie, zależna od odległości i zoomu) i smugę (wstęga z `ImmediateMesh` i `shaders/tracer_trail.gdshader`): świeży ślad świeci na pomarańczowo, starszy przechodzi w dym i znika po 0,6 s. Model lotki z Blendera (`pocisk APFSDS`) leci z pociskiem.
-- `weapon_effects.gd`: jednorazowe chmury cząsteczek:
-  - przy wylocie: błysk, płomień, dym, kurz spod lufy i światło,
-  - płatki sabotu,
-  - trafienie w pancerz (grupa `cele`): iskry i ciemny dym,
-  - trafienie w ziemię: grudy i kurz,
+- `weapon_effects.gd`: jednorazowe efekty (szczegóły niżej, w „Efekty strzału”):
+  - przy wylocie: stożek ognia, błysk, światło, które rozjaśnia dym na żółto, dym gnany wiatrem, kurz spod lufy, potem dymiąca lufa,
+  - płatki sabotu, dymek z komory łusek,
+  - trafienie w pancerz (grupa `cele`): smugi iskier, ogień i ciemny dym,
+  - trafienie w ziemię: grudy i gęsty kurz,
   - przy każdym trafieniu: ślad (Decal) i błysk światła.
 - `spent_casing.gd`: łuska jako bryła fizyczna (model `Luska` z Blendera). Przez 0,3 s ignoruje własny wóz, bo startuje w jego bryle zderzeń. W termowizji jest ciepła (`materials/heat_casing.tres`). Znika po 15 s, a naraz może leżeć najwyżej 25 łusek.
 - Kamera celownika stoi teraz na osi lufy, tuż przed wieżą, więc krzyż pokazuje dokładnie kierunek strzału (bez przesunięcia na bok). Zostaje tylko opad pocisku.
@@ -138,7 +138,18 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 - trzymanie F przez 3,2 s daje 4 strzały,
 - przy pustym magazynku działo nie strzela.
 
-Efekty wizualne sprawdza użytkownik.
+**Efekty strzału (poprawka w etapie 6):**
+
+Użytkownik chciał efektów „jak najbardziej realistycznych”: dym objętościowy, błysk, który rozjaśnia dym na żółto, dym zależny od prędkości i kierunku wiatru, dym z lufy, przy rozsądnej wydajności (ma RX 9070 XT i Ryzen 7 7800X3D). Smuga za pociskiem mu się podobała i została bez zmian.
+
+- **Wiatr:** węzeł `Wind` w `scenes/test_track.tscn` (`scripts/environment/wind.gd`) ustawia globalny parametr shaderów `wind_velocity` (wektor w m/s, z podmuchami). W Inspectorze są: `Speed Mps` (domyślnie 4 m/s), `Direction Deg` (60°, kierunek, w którym wieje), `Gust Strength`, `Gust Period`. Kod bierze wiatr z `Wind.velocity()`.
+- **Dym z cząsteczek:** `shaders/smoke_particles.gdshader` porusza kłęby: opór powietrza ciągnie je do prędkości wiatru, ciepły dym się unosi, a szum dodaje zawirowania. Każdy kłąb to oświetlony billboard z atlasu `textures/smoke_atlas.png` (16 kształtów po 256 px) z mapą normalnych, więc słońce i błysk oświetlają go z właściwej strony. Atlas generuje `tools/generate_smoke_atlas.py` (numpy + pillow).
+- **Mgła objętościowa:** `scripts/weapon/smoke_volume.gd` (FogVolume z `shaders/smoke_volume.gdshader`) tworzy kilka obłoków mgły objętościowej, które rosną, płyną z wiatrem i znikają. Światło błysku ma `light_volumetric_fog_energy`, więc na chwilę rozświetla mgłę na żółto. Środowisko w `scenes/test_track.tscn` ma włączoną mgłę objętościową z gęstością 0 (widać tylko te obłoki) i glow (próg 1,5) dla jasnego ognia.
+- **Wydajność:** chmura wylotu to ok. 150 dużych kłębów i 4 obłoki mgły, mgła ma siatkę 128×128×96 (`project.godot`), a efekty usuwają się same po zgaśnięciu.
+- **Celownik:** własny dym i ogień przy wylocie są na warstwie 20 (jak własny wóz), więc kamera celownika ich nie widzi. Zamiast tego ekran celownika dostaje krótki błysk (`shot_flash` w `shaders/sight_screen.gdshader`). Wcześniej własny dym zasłaniał cel na ok. 1 s. Kurz spod lufy jest widoczny, tak jak w prawdziwym wozie.
+- Odrzucone: dym tylko z mgły objętościowej (wyglądał jak jedna rozmyta plama) i małe okrągłe kłęby z poprzedniej wersji.
+
+**Podgląd efektów bez karty graficznej (dla agentów):** `tools/capture/effects_capture.gd` robi zrzut 6 klatek po strzale (2, 5, 12, 30, 90 i 240) w jednym PNG. Widoki: `muzzle`, `impact`, `ground`, `sight`. Jak go uruchomić, opisuje [AGENTS.md](../AGENTS.md) w części „Testy”.
 
 **Na później:** dalmierz i przelicznik balistyczny (poprawka na opad), dźwięk, uszkodzenia celów, uzupełnianie amunicji.
 

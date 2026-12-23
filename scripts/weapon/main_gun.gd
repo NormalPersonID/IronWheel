@@ -64,6 +64,8 @@ var _hatch_rest := Transform3D()
 var _muzzle_local := Vector3.ZERO
 var _casing_spawn_local := Vector3.ZERO
 var _casing_mesh: MeshInstance3D
+## Punkt na wylocie lufy (dziecko górnej wieży), z którego unosi się dym po strzale.
+var _muzzle_point: Node3D
 var _dart_mesh: MeshInstance3D
 var _cooldown := 0.0
 var _ready_to_use := false
@@ -92,6 +94,10 @@ func _ready() -> void:
 		_hatch_rest = _hatch.transform
 		var hatch_box := _box_in(to_gun, _hatch)
 		_casing_spawn_local = hatch_box.get_center() - Vector3(0, 0.08, 0)
+	_muzzle_point = Node3D.new()
+	_muzzle_point.name = "MuzzlePoint"
+	_gun.add_child(_muzzle_point)
+	_muzzle_point.position = _muzzle_local
 	_ready_to_use = true
 
 
@@ -134,7 +140,8 @@ func fire() -> void:
 
 	var down := PhysicsRayQueryParameters3D.create(muzzle, muzzle + Vector3.DOWN * 4.0)
 	down.exclude = [body.get_rid()]
-	WeaponEffects.muzzle_blast(world, muzzle, direction, body.get_world_3d().direct_space_state.intersect_ray(down))
+	WeaponEffects.muzzle_blast(world, muzzle, direction, body.get_world_3d().direct_space_state.intersect_ray(down),
+			_muzzle_point, 1 << (Turret.OWN_VEHICLE_LAYER - 1))
 	WeaponEffects.sabot_discard(world, muzzle, direction * muzzle_velocity)
 
 	body.apply_impulse(-direction * recoil_impulse, _gun.global_position - body.global_position)
@@ -170,7 +177,9 @@ func _eject_casing() -> void:
 	var velocity := basis.y * casing_up_speed - basis.z * casing_back_speed \
 			+ basis.x * randf_range(-0.4, 0.4) + _point_velocity(body, at.origin)
 	var spin := basis.x * randf_range(-14.0, -8.0) + basis.z * randf_range(-3.0, 3.0)
-	SpentCasing.eject(body.get_parent(), _casing_mesh, body, at, velocity, spin)
+	var casing := SpentCasing.eject(body.get_parent(), _casing_mesh, body, at, velocity, spin)
+	WeaponEffects.casing_puff(body.get_parent(), at.origin + basis.y * 0.25, basis.y)
+	WeaponEffects.barrel_smoke(casing)
 
 
 func _set_recoil(distance: float) -> void:

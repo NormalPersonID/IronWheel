@@ -45,6 +45,8 @@ var _thermal := false
 var _thermal_target := false
 var _switch_elapsed := -1.0
 var _thermal_environment := _make_thermal_environment()
+## Błysk strzału na ekranie celownika (1 tuż po strzale, potem szybko gaśnie).
+var _shot_flash := 0.0
 
 @onready var _screen: ColorRect = $Screen
 @onready var _display: SightDisplay = $Display
@@ -54,6 +56,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	_apply_thermal()
+	if gun:
+		gun.fired.connect(func() -> void: _shot_flash = 1.0)
 
 
 func is_active() -> bool:
@@ -122,6 +126,8 @@ func _process(delta: float) -> void:
 	var camera := turret.sight_camera
 	camera.fov = lerpf(camera.fov, fov_for_zoom(get_zoom()), 1.0 - exp(-12.0 * delta))
 	(_screen.material as ShaderMaterial).set_shader_parameter(&"glitch", _update_thermal_switch(delta))
+	_shot_flash = maxf(0.0, _shot_flash - delta / 0.09)
+	(_screen.material as ShaderMaterial).set_shader_parameter(&"shot_flash", _shot_flash * _shot_flash)
 
 	var rect := _display.screen_rect()
 	_screen.position = rect.position
@@ -172,6 +178,10 @@ func _set_active(on: bool) -> void:
 	if chase_camera:
 		chase_camera.current = not on
 		chase_camera.set("input_enabled", not on)
+	# Napisy HUD (prędkość, amunicja, podpowiedzi) chowają się za ekranem celownika.
+	for label in get_parent().get_children():
+		if label is Label:
+			label.visible = not on
 	_apply_thermal()
 
 

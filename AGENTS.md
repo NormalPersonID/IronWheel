@@ -46,6 +46,10 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scripts/gunner_sight.gd`, `scripts/sight_display.gd` | celownik: logika (zoom, termowizja) i rysowanie ekranu (etap 5) |
 | `scenes/target_vehicle.tscn`, `shaders/heat.gdshader` | cel z ciepłem widocznym w termowizji (etap 5) |
 | `scripts/weapon/main_gun.gd`, `projectile.gd`, `spent_casing.gd`, `weapon_effects.gd`, `shaders/tracer_trail.gdshader` | działo 75 mm: strzał, pocisk ze smugą, łuski, efekty (etap 6) |
+| `scripts/weapon/smoke_volume.gd`, `shaders/smoke_particles.gdshader`, `shaders/smoke_volume.gdshader`, `textures/smoke_atlas*.png` | dym: kłęby z atlasu poruszane wiatrem i obłoki mgły objętościowej (etap 6) |
+| `scripts/environment/wind.gd` | węzeł `Wind` na mapie: wiatr dla dymu i kurzu (globalny parametr shaderów `wind_velocity`) |
+| `tools/generate_smoke_atlas.py` | generuje atlas kłębów dymu i jego mapę normalnych (numpy + pillow) |
+| `tools/capture/effects_capture.gd` | zrzut ekranu efektów strzału, opis w „Testy” |
 | `materials/*.tres`, `shaders/*.gdshader` | materiały gry (pancerz, koło, termowizja, ...), siatka ziemi |
 | `tests/*.tscn` + `.gd` | automatyczne testy uruchamiane bez okna |
 | `tools/run_tests.sh` | uruchamia wszystkie testy, sam pobiera Godota 4.8 |
@@ -88,6 +92,8 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 
 **Wieża (etap 4, `scripts/turret.gd`, `scripts/turret_grouping.gd`, `scripts/gunner_sight.gd`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md).
 
+**Działo i efekty (etap 6, `scripts/weapon/`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md). Dym i kurz biorą wiatr z węzła `Wind` na mapie. Mapa bez tego węzła jest bezwietrzna. Efekty, które nie mogą być widoczne w celowniku strzelającego (własny ogień i dym z wylotu), dostają warstwę `Turret.OWN_VEHICLE_LAYER` (20).
+
 **Akcje klawiszy (`project.godot`):**
 - jazda: `drive_forward` W, `drive_backward` S, `turn_left` A, `turn_right` D, `brake` Spacja, `reset_vehicle` R,
 - kamera: `camera_reset` C,
@@ -108,7 +114,21 @@ Skrypt sam pobiera Godota 4.8 (do `../.ironwheel-cache`), importuje projekt i ur
 - `paint_test`: żadna część nie jest biała, reguły materiałów.
 - `turret_test` (etap 4): szybkości, ogranicznik działa, stabilizacja, precyzyjne celowanie, celownik, przypięcie części.
 
-Ważne ograniczenie: tryb bez okna niczego nie rysuje i nie kompiluje shaderów. Shadery i wygląd sprawdź uważnie w kodzie, a obraz w grze sprawdza użytkownik. Do oglądania samego modelu służy `tools/model_preview.py` (potrzebuje `numpy` i `pillow`).
+- `gun_test` (etap 6): prędkość wylotowa, balistyka, trafienie celu, odrzut, klapa i łuski, szybkostrzelność, pusty magazynek.
+
+Ważne ograniczenie: tryb bez okna (`--headless`) niczego nie rysuje i nie kompiluje shaderów. Do oglądania samego modelu służy `tools/model_preview.py` (potrzebuje `numpy` i `pillow`).
+
+**Zrzuty ekranu bez karty graficznej.** Efekty i shadery da się obejrzeć, uruchamiając Godota z wirtualnym ekranem i programowym Vulkanem:
+
+```
+godot --path . --display-driver x11 --rendering-driver vulkan --fixed-fps 60 --resolution 640x360 \
+      --script tools/capture/effects_capture.gd -- /tmp/muzzle.png muzzle
+```
+
+- Widoki: `muzzle` (bok wozu), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
+- Potrzebny jest serwer X (Xvfb, np. `DISPLAY=:99`) i sterownik Vulkan lavapipe z Mesy (`mesa-vulkan-drivers`, `VK_ICD_FILENAMES` wskazuje jego plik `lvp_icd.json`). Jeden zrzut trwa 2–5 minut.
+- Jeśli w piaskownicy nie ma roota: pobierz pakiety RPM/DEB (Xvfb, xkbcomp, mesa-vulkan-drivers i ich biblioteki), rozpakuj je do katalogu poza repo i ustaw `LD_LIBRARY_PATH`. Xvfb ma wpisaną na stałe ścieżkę do `xkbcomp`, więc trzeba mu podać `-xkbdir` i podmienić tę ścieżkę w pliku (albo zrobić dowiązanie w tym miejscu).
+- Pomocnicze skrypty piaskownicy trzymaj poza repo (np. `../.tools`). Do repo nie dodawaj zrzutów ani bibliotek.
 
 W piaskownicy katalog domowy bywa tylko do odczytu. Skrypt ustawia dlatego `XDG_*_HOME` na katalog cache, bo bez tego Godot nie ma gdzie zapisywać danych.
 

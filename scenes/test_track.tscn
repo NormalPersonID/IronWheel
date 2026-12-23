@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://scripts/environment/wind.gd" id="3_wind"]
 [ext_resource type="PackedScene" path="res://scenes/target_vehicle.tscn" id="2_target"]
 [ext_resource type="Shader" path="res://shaders/ground_grid.gdshader" id="1_7knst"]
 
@@ -15,6 +16,11 @@ ambient_light_source = 3
 tonemap_mode = 2
 glow_enabled = true
 glow_hdr_threshold = 1.5
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.0
+volumetric_fog_albedo = Color(0.9, 0.9, 0.9, 1)
+volumetric_fog_length = 80.0
+volumetric_fog_ambient_inject = 0.6
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_f2ite"]
 size = Vector3(2000, 2, 2000)
@@ -474,3 +480,6 @@ transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -25, 0, 650)
 
 [node name="Target900m" parent="Targets" instance=ExtResource("2_target")]
 transform = Transform3D(-0.5, 0, 0.866, 0, 1, 0, -0.866, 0, -0.5, 30, 0, 900)
+
+[node name="Wind" type="Node" parent="."]
+script = ExtResource("3_wind")

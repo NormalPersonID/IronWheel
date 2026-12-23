@@ -13,6 +13,8 @@ uniform vec3 phosphor : source_color = vec3(0.35, 1.0, 0.4);
 uniform float thermal_pixel = 2.0;
 // Siła zakłóceń: 0 = czysty obraz, 1 = prawie sam szum (ustawia GunnerSight).
 uniform float glitch : hint_range(0.0, 1.0) = 0.0;
+// Błysk własnego strzału: 1 tuż po strzale, potem szybko gaśnie (ustawia GunnerSight).
+uniform float shot_flash : hint_range(0.0, 1.0) = 0.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -32,6 +34,9 @@ void fragment() {
 	vec3 green = phosphor * (pow(clamp(heat, 0.0, 1.5), 0.85) * scan_lines * rolling + noise * 0.07);
 
 	vec3 color = mix(day, green, thermal);
+	// Błysk strzału rozjaśnia obraz na ciepło, najmocniej w środku (tam jest wylot lufy).
+	float flash_spot = 1.0 - smoothstep(0.0, 0.7, distance(uv, vec2(0.5)));
+	color = mix(color, mix(vec3(1.0, 0.86, 0.6), phosphor * 1.4, thermal), shot_flash * (0.35 + 0.45 * flash_spot));
 	float vignette = 1.0 - smoothstep(0.4, 0.95, distance(uv, vec2(0.5)));
 	color *= mix(1.0, vignette, 0.45 + 0.25 * thermal);
 	if (glitch > 0.0) {
