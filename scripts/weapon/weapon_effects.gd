@@ -18,8 +18,9 @@ static var _materials := {}
 static var _decals: Array = []
 
 
-## Strzał: płomień i kula ognia, błysk światła, gaz z lufy (gęsty dym, który rozpręża się w kłąb),
-## podmuch, który podrywa kurz z ziemi wokół przodu wozu, i dymiąca potem lufa (`barrel` = wylot lufy).
+## Strzał: płomień i kula ognia, błysk światła, gaz z lufy, podmuch, który podrywa kurz z ziemi przed wozem,
+## i dymiąca potem lufa (`barrel` = wylot lufy). Każdy strzał jest inny: gaz wylatuje kilkoma kłębami
+## w losowych kierunkach, a kurz w losowych miejscach.
 ## `hidden_layers` (warstwa własnego wozu): ogień nie jest widoczny w celowniku strzelającego,
 ## bo zamiast niego ekran celownika sam błyska.
 static func muzzle_blast(world: Node, muzzle: Vector3, direction: Vector3, ground: Variant, barrel: Node3D = null,
@@ -33,33 +34,40 @@ static func muzzle_blast(world: Node, muzzle: Vector3, direction: Vector3, groun
 		fireball.layers = hidden_layers
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	flat = flat.normalized() if flat.length() > 0.1 else Vector3.FORWARD
+	var side := flat.cross(Vector3.UP)
 	var field := SmokeField.at(world, muzzle, muzzle + flat * 9.0)
 	_flash_light(world, muzzle + direction * 1.5, Color(1.0, 0.74, 0.38), 24.0, 32.0, 0.06)
 	if field == null:
 		return
-	# Gaz prochowy: szybki strumień wzdłuż lufy i kula, która rozpręża się tuż za wylotem.
+	# Gaz prochowy: szybki strumień wzdłuż lufy...
 	field.add_emitter({
-		from = muzzle, to = muzzle + direction * 5.0, radius = 1.1, duration = 0.07,
-		velocity = direction * 45.0, spread = 8.0, push = 0.8, smoke = 26.0, heat = 34.0, jitter = 12.0, expand = 8.0,
+		from = muzzle, to = muzzle + direction * randf_range(3.0, 5.0), radius = 0.9, duration = 0.06,
+		velocity = direction * randf_range(35.0, 50.0), spread = 5.0, push = 0.8, smoke = randf_range(28.0, 40.0),
+		heat = 30.0, jitter = 10.0, expand = 6.0, seed = randf() * 100.0,
 	})
-	field.add_emitter({
-		from = muzzle + direction * 1.0, to = muzzle + direction * 3.5, radius = 2.6, duration = 0.07,
-		velocity = direction * 10.0 + Vector3.UP * 3.0, spread = 24.0, push = 0.7, smoke = 30.0, heat = 32.0, jitter = 10.0,
-		expand = 26.0,
-	})
-	# Fala podmuchu uderza w ziemię i rozdmuchuje kurz na boki, także pod wóz i wokół niego.
+	# ...i kilka kłębów, które rozchodzą się za wylotem w losowych kierunkach (gorące, więc idą w górę).
+	for _i in randi_range(3, 5):
+		var heading := (direction + side * randf_range(-0.55, 0.55) + Vector3.UP * randf_range(-0.05, 0.45)).normalized()
+		var start := muzzle + direction * randf_range(0.5, 3.0)
+		field.add_emitter({
+			from = start, to = start + heading * randf_range(1.5, 3.0), radius = randf_range(1.2, 2.0),
+			duration = randf_range(0.04, 0.08), velocity = heading * randf_range(8.0, 22.0) + Vector3.UP * randf_range(0.5, 3.0),
+			spread = randf_range(2.0, 8.0), push = 0.7, smoke = randf_range(22.0, 36.0), heat = randf_range(10.0, 16.0),
+			jitter = 8.0, expand = randf_range(4.0, 10.0), seed = randf() * 100.0,
+		})
+	# Fala podmuchu uderza w ziemię przed wozem i podrywa kurz w kilku miejscach (im niżej lufa, tym więcej).
 	if ground is Dictionary and not ground.is_empty():
 		var at: Vector3 = ground.position
 		var strength := clampf(1.3 - (muzzle.y - at.y) / 5.0, 0.3, 1.0)
-		field.add_emitter({
-			from = at - flat * 1.0, to = at + flat * 6.0, radius = 4.0, duration = 0.16,
-			velocity = flat * 7.0 + Vector3.UP * 4.5, spread = 20.0, push = 0.7, flat = 1.0,
-			dust = 26.0 * strength, jitter = 8.0, expand = 6.0,
-		})
-		field.add_emitter({
-			from = at - flat * 4.0, to = at - flat * 1.0, radius = 6.0, duration = 0.14, velocity = Vector3.UP * 2.5,
-			spread = 14.0, push = 0.55, flat = 1.0, dust = 10.0 * strength, jitter = 5.0,
-		})
+		for _i in randi_range(2, 4):
+			var spot := at + flat * randf_range(0.0, 7.0) + side * randf_range(-3.0, 3.0)
+			var out := (spot - at - flat * 2.0).normalized() if spot.distance_to(at + flat * 2.0) > 0.5 else flat
+			field.add_emitter({
+				from = spot, to = spot + flat * randf_range(1.0, 3.0), radius = randf_range(1.4, 2.4), duration = 0.1,
+				velocity = out * randf_range(3.0, 8.0) + Vector3.UP * randf_range(2.0, 5.0), spread = randf_range(2.0, 6.0),
+				push = 0.6, flat = 0.7, dust = randf_range(12.0, 20.0) * strength, heat = 3.0, jitter = 6.0,
+				seed = randf() * 100.0,
+			})
 	if barrel:
 		smoulder(barrel, 4.0, 1.0)
 
@@ -179,11 +187,11 @@ static func impact(world: Node, point: Vector3, normal: Vector3, armor: bool) ->
 				field.add_emitter({
 					from = point, to = point + throw * randf_range(1.0, 2.5), radius = randf_range(0.8, 1.4),
 					duration = 0.1, velocity = throw * speed, spread = 4.0, push = 0.75,
-					dust = randf_range(10.0, 18.0), jitter = 7.0, expand = 4.0,
+					dust = randf_range(8.0, 15.0), heat = 2.0, jitter = 7.0, expand = 4.0, seed = randf() * 100.0,
 				})
 			field.add_emitter({
-				from = point, radius = 3.0, duration = 0.12, velocity = Vector3.UP * 1.5, spread = 9.0, push = 0.6,
-				flat = 1.0, dust = 7.0, jitter = 4.0,
+				from = point, radius = 2.5, duration = 0.12, velocity = Vector3.UP * 1.5, spread = 7.0, push = 0.6,
+				flat = 1.0, dust = 4.0, jitter = 4.0, seed = randf() * 100.0,
 			})
 	_scorch(world, point, normal, 1.0 if armor else 2.2)
 

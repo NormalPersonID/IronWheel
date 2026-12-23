@@ -5,10 +5,12 @@ extends SceneTree
 ## Uruchomienie: godot --path . --fixed-fps 60 --resolution 960x540 --script tools/capture/effects_capture.gd -- <plik.png> [widok]
 ## Widoki: muzzle (bok wozu przy strzale), impact (cel na 200 m), ground (trafienie w ziemię 120 m przed wozem),
 ## sight (celownik działonowego, zoom 4x, strzał w cel na 200 m), thermal (to samo w termowizji),
-## chase (zza wozu, jak kamera w grze), drive (strzał do przodu, potem wóz wjeżdża w dym).
+## chase (zza wozu, jak kamera w grze), drive (strzał do przodu, potem wóz wjeżdża w dym),
+## wind (z daleka przez 15 s: dym płynie z wiatrem i unosi się).
 
 const FRAMES := [2, 5, 12, 30, 90, 240]
 const DRIVE_FRAMES := [10, 50, 90, 130, 180, 240]
+const WIND_FRAMES := [5, 60, 180, 360, 600, 900]
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -45,6 +47,10 @@ func _initialize() -> void:
 			camera.fov = 60
 			camera.global_position = tank.global_position - tank.global_basis.z * 13.0 + Vector3.UP * 5.5
 			camera.look_at(tank.global_position + tank.global_basis.z * 12.0 + Vector3.UP * 1.5)
+		"wind":
+			camera.fov = 60
+			camera.global_position = tank.global_position - tank.global_basis.z * 30.0 + Vector3.UP * 9.0
+			camera.look_at(tank.global_position + tank.global_basis.z * 10.0 + Vector3.UP * 4.0)
 		"drive":
 			camera.fov = 55
 			var muzzle: Vector3 = gun.get_muzzle_position()
@@ -68,7 +74,7 @@ func _initialize() -> void:
 	for i in 30:
 		await process_frame
 	gun.fire()
-	var frames: Array = DRIVE_FRAMES if view == "drive" else FRAMES
+	var frames: Array = DRIVE_FRAMES if view == "drive" else WIND_FRAMES if view == "wind" else FRAMES
 	var frame := 0
 	var shots: Array[Image] = []
 	while shots.size() < frames.size():

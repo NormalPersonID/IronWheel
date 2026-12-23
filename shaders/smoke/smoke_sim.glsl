@@ -8,9 +8,11 @@
 //   project          odjęcie gradientu ciśnienia,
 //   advect_scalars   przeniesienie dymu, kurzu, sadzy i ciepła (z opadaniem kurzu),
 //   correct_scalars  poprawka MacCormacka (kłęby się nie rozmywają), zanikanie, emitery,
-//   light            przepuszczalność światła słońca i nieba w każdej komórce (cienie wewnątrz chmury).
+//   light            przepuszczalność światła słońca i nieba w każdej komórce (cienie wewnątrz chmury),
+//   occupancy        zgrubna siatka (4 x 4 x 4 komórki): gdzie w ogóle jest dym (rysowanie pomija pustkę).
 // Kanały skalarne: r = jasny dym prochowy, g = kurz, b = ciemny dym (sadza), a = ciepło.
-// Siatka jest nieruchoma w świecie (scripts/effects/smoke_field.gd tworzy ją tam, gdzie powstaje dym).
+// Siatka płynie z wiatrem razem z dymem: przesuwa się o całe komórki (`shift`), a przejścia czytają
+// dane z poprzedniego kroku z tym przesunięciem. Dzięki temu dym nie dochodzi do ściany obszaru.
 
 #[versions]
 
@@ -23,6 +25,7 @@ project = "#define PASS_PROJECT";
 advect_scalars = "#define PASS_ADVECT_SCALARS";
 correct_scalars = "#define PASS_CORRECT_SCALARS";
 light = "#define PASS_LIGHT";
+occupancy = "#define PASS_OCCUPANCY";
 
 #[compute]
 
@@ -34,13 +37,15 @@ layout(local_size_x = 8, local_size_y = 4, local_size_z = 8) in;
 
 layout(set = 0, binding = 0, std140) uniform Params {
 	ivec4 size; // xyz: liczba komórek, w: liczba emiterów
-	ivec4 counts; // x: liczba brył
+	ivec4 counts; // x: liczba brył, yzw: przesunięcie siatki od poprzedniego kroku (komórki)
 	vec4 origin; // xyz: róg siatki w świecie, w: rozmiar komórki (m)
 	vec4 wind; // xyz: wiatr (m/s), w: krok czasu (s)
 	vec4 sun; // xyz: kierunek do słońca, w: wysokość ziemi w świecie
 	vec4 c1; // wypór, zawirowania, zanikanie dymu, stygnięcie
 	vec4 c2; // opadanie kurzu (m/s), opór liniowy (1/s), zanikanie kurzu, gęstość optyczna
 	vec4 c3; // zanikanie sadzy, czas, zanikanie przy ścianach (m), opór kwadratowy (1/m)
+	vec4 c4; // zawirowania z szumu (m/s²), skala szumu (1/m), los obszaru, ciężar kurzu
+	vec4 c5; // x: mieszanie z powietrzem (m²/s)
 } p;
 
 struct Emitter {
@@ -48,7 +53,7 @@ struct Emitter {
 	vec4 b; // xyz: koniec odcinka, w: jak mocno narzuca prędkość (0..1)
 	vec4 velocity; // xyz: prędkość, w: prędkość rozchodzenia się na boki (od osi odcinka)
 	vec4 amounts; // dym, kurz, sadza, ciepło na sekundę
-	vec4 extra; // x: spłaszczenie rozchodzenia (1 = tylko poziomo), y: losowe zawirowanie (m/s), z: rozprężanie gazu (1/s)
+	vec4 extra; // x: spłaszczenie rozchodzenia (1 = tylko poziomo), y: losowe zawirowanie (m/s), z: rozprężanie gazu (1/s), w: los
 };
 
 struct Box {
@@ -79,6 +84,11 @@ bool outside(ivec3 c) {
 
 ivec3 clamp_cell(ivec3 c) {
 	return clamp(c, ivec3(0), p.size.xyz - 1);
+}
+
+// Komórka poprzedniego kroku, która odpowiada komórce `c` po przesunięciu siatki.
+ivec3 previous(ivec3 c) {
+	return c + p.counts.yzw;
 }
 
 vec3 world_of(ivec3 c) {
@@ -167,12 +177,13 @@ void main() {
 	if (outside(c)) {
 		return;
 	}
-	vec3 l = velocity_at(c - ivec3(1, 0, 0));
-	vec3 r = velocity_at(c + ivec3(1, 0, 0));
-	vec3 d = velocity_at(c - ivec3(0, 1, 0));
-	vec3 u = velocity_at(c + ivec3(0, 1, 0));
-	vec3 b = velocity_at(c - ivec3(0, 0, 1));
-	vec3 f = velocity_at(c + ivec3(0, 0, 1));
+	ivec3 o = previous(c);
+	vec3 l = velocity_at(o - ivec3(1, 0, 0));
+	vec3 r = velocity_at(o + ivec3(1, 0, 0));
+	vec3 d = velocity_at(o - ivec3(0, 1, 0));
+	vec3 u = velocity_at(o + ivec3(0, 1, 0));
+	vec3 b = velocity_at(o - ivec3(0, 0, 1));
+	vec3 f = velocity_at(o + ivec3(0, 0, 1));
 	vec3 w = vec3((u.z - d.z) - (f.y - b.y), (f.x - b.x) - (r.z - l.z), (r.y - l.y) - (u.x - d.x)) * (0.5 / p.origin.w);
 	imageStore(curl_out, c, vec4(w, length(w)));
 }
@@ -207,13 +218,23 @@ void main() {
 	}
 	float h = p.origin.w;
 	float dt = p.wind.w;
-	vec3 u = texelFetch(velocity_in, c, 0).xyz;
-	vec3 back = vec3(c) + 0.5 - u * dt / h;
+	ivec3 o = clamp_cell(previous(c));
+	vec3 u = texelFetch(velocity_in, o, 0).xyz;
+	vec3 back = vec3(previous(c)) + 0.5 - u * dt / h;
 	vec3 v = texture(velocity_in, back / vec3(p.size.xyz)).xyz;
 
 	// Ciepły gaz się unosi, ciężki kurz lekko ciągnie w dół.
-	vec4 s = texelFetch(scalars_in, c, 0);
-	v.y += (p.c1.x * s.a - 0.8 * s.g) * dt;
+	vec4 s = texelFetch(scalars_in, o, 0);
+	v.y += (p.c1.x * s.a - p.c4.w * s.g) * dt;
+	vec3 w = world_of(c);
+
+	// Nieregularne zawirowania w dymie (szum płynie z wiatrem), więc żaden kłąb nie jest gładki.
+	float smoke_here = min(s.r + s.g + s.b, 1.0);
+	if (smoke_here > 0.01) {
+		vec3 q = (w - p.wind.xyz * p.c3.y) * p.c4.y + vec3(p.c4.z, p.c3.y * 0.3, -p.c4.z);
+		vec3 n = vec3(value_noise(q), value_noise(q + vec3(31.4, 7.1, 0.0)), value_noise(q + vec3(0.0, 13.7, 47.2))) - 0.5;
+		v += n * 2.0 * p.c4.x * smoke_here * dt;
+	}
 
 	// Podtrzymanie zawirowań, które siatka by rozmyła (vorticity confinement).
 	vec3 g = vec3(curl_strength(c + ivec3(1, 0, 0)) - curl_strength(c - ivec3(1, 0, 0)),
@@ -228,13 +249,12 @@ void main() {
 	vec3 relative = v - p.wind.xyz;
 	v -= relative * min(1.0, (p.c2.y + p.c3.w * length(relative)) * dt);
 
-	vec3 w = world_of(c);
 	for (int i = 0; i < p.size.w; i++) {
 		Emitter e = emitters[i];
 		vec3 away;
 		float weight = emitter_weight(e, w, away);
 		if (weight > 0.0) {
-			vec3 jitter = (hash3(w * 1.7 + p.c3.y * 13.1) - 0.5) * 2.0 * e.extra.y;
+			vec3 jitter = (hash3(w * 1.7 + p.c3.y * 13.1 + e.extra.w) - 0.5) * 2.0 * e.extra.y;
 			v = mix(v, e.velocity.xyz + away * e.velocity.w + jitter, clamp(weight * e.b.w, 0.0, 1.0));
 		}
 	}
@@ -364,6 +384,11 @@ vec3 trace(ivec3 c, vec3 u, float direction, bool dust) {
 	return vec3(c) + 0.5 - direction * velocity * p.wind.w / p.origin.w;
 }
 
+// To samo, ale w komórkach poprzedniego kroku (przed przesunięciem siatki).
+vec3 trace_previous(ivec3 c, vec3 u, bool dust) {
+	return trace(c, u, 1.0, dust) + vec3(p.counts.yzw);
+}
+
 #endif
 
 #ifdef PASS_ADVECT_SCALARS
@@ -379,8 +404,8 @@ void main() {
 	}
 	vec3 inv_size = 1.0 / vec3(p.size.xyz);
 	vec3 u = texelFetch(velocity_in, c, 0).xyz;
-	vec4 s = texture(scalars_in, trace(c, u, 1.0, false) * inv_size);
-	s.g = texture(scalars_in, trace(c, u, 1.0, true) * inv_size).g;
+	vec4 s = texture(scalars_in, trace_previous(c, u, false) * inv_size);
+	s.g = texture(scalars_in, trace_previous(c, u, true) * inv_size).g;
 	imageStore(scalars_out, c, s);
 }
 
@@ -423,16 +448,25 @@ void main() {
 	// MacCormack: przenieś wynik z powrotem i popraw o połowę błędu.
 	vec4 back = texture(scalars_advected, trace(c, -u, 1.0, false) * inv_size);
 	back.g = texture(scalars_advected, (vec3(c) + 0.5 + (u - vec3(0.0, p.c2.x, 0.0)) * dt / h) * inv_size).g;
-	vec4 s = advected + 0.5 * (texelFetch(scalars_in, c, 0) - back);
+	vec4 s = advected + 0.5 * (texelFetch(scalars_in, clamp_cell(previous(c)), 0) - back);
 	vec4 low;
 	vec4 high;
-	neighbourhood(trace(c, u, 1.0, false), low, high);
+	neighbourhood(trace_previous(c, u, false), low, high);
 	vec4 dust_low;
 	vec4 dust_high;
-	neighbourhood(trace(c, u, 1.0, true), dust_low, dust_high);
+	neighbourhood(trace_previous(c, u, true), dust_low, dust_high);
 	low.g = dust_low.g;
 	high.g = dust_high.g;
 	s = clamp(s, low, high);
+
+	// Mieszanie z powietrzem (dyfuzja burzliwa): chmura rośnie, rzednie i ma miękkie brzegi.
+	vec4 around = texelFetch(scalars_advected, clamp_cell(c + ivec3(1, 0, 0)), 0)
+			+ texelFetch(scalars_advected, clamp_cell(c - ivec3(1, 0, 0)), 0)
+			+ texelFetch(scalars_advected, clamp_cell(c + ivec3(0, 1, 0)), 0)
+			+ texelFetch(scalars_advected, clamp_cell(c - ivec3(0, 1, 0)), 0)
+			+ texelFetch(scalars_advected, clamp_cell(c + ivec3(0, 0, 1)), 0)
+			+ texelFetch(scalars_advected, clamp_cell(c - ivec3(0, 0, 1)), 0);
+	s += min(p.c5.x * dt / (h * h), 0.15) * (around - 6.0 * advected);
 
 	// Przy ścianach obszaru dym rzednie, zamiast znikać nagle na granicy.
 	vec3 from_wall = min(vec3(c), vec3(p.size.xyz - 1) - vec3(c)) * h;
@@ -442,8 +476,8 @@ void main() {
 	s.r *= exp(-p.c1.z * dt);
 	s.g *= exp(-p.c2.z * dt);
 	s.b *= exp(-p.c3.x * dt);
-	// Bardzo gorący gaz stygnie szybko (mieszanie z powietrzem), letni długo zostaje ciepły i się unosi.
-	s.a *= exp(-(p.c1.w * s.a + 0.1) * dt);
+	// Bardzo gorący gaz (świecący) stygnie w ułamku sekundy, ciepły kilka sekund i przez ten czas się unosi.
+	s.a *= exp(-(p.c1.w * max(s.a - 1.0, 0.0) + 0.3) * dt);
 
 	vec3 w = world_of(c);
 	for (int i = 0; i < p.size.w; i++) {
@@ -451,7 +485,7 @@ void main() {
 		vec3 away;
 		float weight = emitter_weight(e, w, away);
 		if (weight > 0.0) {
-			float clumps = 0.25 + 1.5 * value_noise(w * 0.9 + p.c3.y * 3.0);
+			float clumps = 0.15 + 1.7 * value_noise(w * 0.8 + e.extra.w + p.c3.y * 2.0);
 			s += e.amounts * weight * clumps * dt;
 		}
 	}
@@ -498,6 +532,28 @@ void main() {
 	float sun = exp(-p.c2.w * optical_depth(from, p.sun.xyz, 22));
 	float sky = exp(-0.5 * p.c2.w * optical_depth(from, vec3(0.0, 1.0, 0.0), 10));
 	imageStore(light_out, c, vec4(sun, sky, 0.0, 0.0));
+}
+
+#endif
+
+#ifdef PASS_OCCUPANCY
+
+layout(set = 0, binding = 3, rgba16f) uniform restrict readonly image3D scalars_in;
+layout(set = 0, binding = 4, r32f) uniform restrict writeonly image3D occupancy_out;
+
+// Największa gęstość w bloku 4 x 4 x 4 komórki (z zapasem jednej komórki na filtrowanie).
+void main() {
+	ivec3 c = ivec3(gl_GlobalInvocationID);
+	if (any(greaterThanEqual(c, (p.size.xyz + 3) / 4))) {
+		return;
+	}
+	ivec3 base = c * 4 - 1;
+	float most = 0.0;
+	for (int i = 0; i < 216; i++) {
+		vec4 s = imageLoad(scalars_in, clamp_cell(base + ivec3(i % 6, (i / 6) % 6, i / 36)));
+		most = max(most, s.r + s.g * 1.25 + s.b * 2.0);
+	}
+	imageStore(occupancy_out, c, vec4(most));
 }
 
 #endif

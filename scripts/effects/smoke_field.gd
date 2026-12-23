@@ -7,14 +7,20 @@ extends MeshInstance3D
 ## płynie z wiatrem (węzeł Wind) i opływa wozy oraz przeszkody. Jadący wóz pcha i rozgarnia dym,
 ## bo jego bryła zderzeń przesuwa powietrze w siatce.
 ##
-## Obszar (domyślnie 48 x 22 x 48 m, komórka 0,5 m) stoi w miejscu, w którym powstał dym, i znika sam,
-## gdy dym się rozwieje. Kolejne strzały w pobliżu dodają dym do tego samego obszaru.
+## Obszar (domyślnie 48 x 24 x 48 m, komórka 0,5 m) powstaje tam, gdzie pojawia się dym, i płynie z wiatrem
+## razem z dymem (przesuwa się o całe komórki), więc dym nie dochodzi do jego ściany. Źródła dymu,
+## które jeszcze działają (np. dymiąca lufa), zostają w obszarze. Gdy dym się rozwieje, obszar
+## łagodnie znika. Kolejne strzały w pobliżu dodają dym do tego samego obszaru.
 ## Bez karty graficznej z RenderingDevice (np. testy bez okna) dymu nie ma, a `at()` zwraca null.
 ## Zasobami na karcie graficznej zajmuje się SmokeGpu (scripts/effects/smoke_gpu.gd).
 
 const RENDER_SHADER := preload("res://shaders/smoke/smoke_render.gdshader")
-## Najwięcej obszarów naraz (najstarszy znika, gdy trzeba nowego).
+## Najwięcej obszarów naraz (najstarszy łagodnie znika, gdy trzeba nowego).
 const MAX_FIELDS := 4
+## Odległość (m), na jaką działające źródło dymu musi zostać od ściany, gdy obszar płynie z wiatrem.
+const EMITTER_MARGIN := 6.0
+## Jak długo (s) znika obszar, który nie jest już potrzebny.
+const RETIRE_TIME := 2.0
 ## Wysokość siatki musi być wielokrotnością grupy roboczej shadera.
 const GROUP_HEIGHT := 4
 ## Gęstość optyczna dymu (na metr przy gęstości 1). Ta sama w symulacji cieni i w rysowaniu.
@@ -25,17 +31,23 @@ var cell_size := 0.5
 ## Iteracje liczenia ciśnienia (więcej = dym lepiej opływa przeszkody).
 var pressure_iterations := 24
 ## Wypór ciepłego gazu (m/s² na jednostkę ciepła).
-var buoyancy := 4.0
+var buoyancy := 2.5
 ## Podtrzymanie zawirowań (kłębienie się dymu).
-var vorticity := 1.0
+var vorticity := 1.2
+## Nieregularne zawirowania z szumu (m/s²) i ich wielkość (1/m, 0,3 = kłęby po ok. 3 m).
+var turbulence := 5.0
+var turbulence_scale := 0.22
+## Mieszanie dymu z powietrzem (m²/s): chmura rośnie i rzednie.
+var mixing := 0.3
 ## Zanikanie (1/s): jasny dym, kurz, ciemny dym.
-var smoke_fade := 0.03
-var dust_fade := 0.035
-var soot_fade := 0.03
-## Prędkość opadania kurzu (m/s).
+var smoke_fade := 0.035
+var dust_fade := 0.05
+var soot_fade := 0.04
+## Prędkość opadania kurzu (m/s) i jak bardzo kurz ciągnie powietrze w dół.
 var dust_settling := 0.12
-## Ile sekund obszar czeka po zniknięciu źródeł dymu, zanim się usunie.
-var idle_lifetime := 40.0
+var dust_weight := 0.3
+## Ile sekund obszar czeka po zniknięciu źródeł dymu, zanim zacznie znikać.
+var idle_lifetime := 30.0
 
 static var _fields: Array = []
 static var _noise := {}
@@ -45,7 +57,10 @@ var _corner := Vector3.ZERO
 var _ground_y := 0.0
 var _emitters: Array[Dictionary] = []
 var _flash := {}
-var _bounds := AABB()
+var _drift := Vector3.ZERO
+var _shift := Vector3i.ZERO
+var _seed := randf() * 100.0
+var _retire := -1.0
 var _idle := 0.0
 var _time := 0.0
 var _material: ShaderMaterial
@@ -58,15 +73,16 @@ var _textures_bound := false
 
 ## Obszar dymu, który obejmuje `point`, albo nowy obszar o środku w `center` (poziomo) postawiony na ziemi.
 ## Zwraca null, gdy dymu nie da się symulować (brak RenderingDevice).
-static func at(world: Node, point: Vector3, center: Vector3, size := Vector3(48, 22, 48)) -> SmokeField:
+static func at(world: Node, point: Vector3, center: Vector3, size := Vector3(48, 24, 48)) -> SmokeField:
 	if RenderingServer.get_rendering_device() == null or not world.is_inside_tree():
 		return null
 	_fields = _fields.filter(func(field) -> bool: return is_instance_valid(field) and not field.is_queued_for_deletion())
-	for field in _fields:
+	var active := _fields.filter(func(field) -> bool: return field._retire < 0.0)
+	for field in active:
 		if field.contains(point):
 			return field
-	if _fields.size() >= MAX_FIELDS:
-		(_fields.pop_front() as SmokeField).queue_free()
+	if active.size() >= MAX_FIELDS:
+		(active[0] as SmokeField)._start_retiring()
 	var field := SmokeField.new()
 	field._setup(world, center, size)
 	_fields.append(field)
@@ -95,6 +111,7 @@ func contains(point: Vector3, margin := 7.0) -> bool:
 ## - velocity (m/s), spread (prędkość od osi odcinka na boki), push (0..1, jak mocno narzuca prędkość),
 ## - smoke, dust, soot, heat (ile na sekundę), flat (1 = rozchodzi się tylko poziomo, np. podmuch po ziemi),
 ## - jitter (losowe zawirowania, m/s), expand (rozprężanie gazu, 1/s), fade_out (źródło słabnie do końca),
+## - seed (dowolna liczba): inny układ kłębów w tym źródle (podaj losową, żeby każdy strzał był inny),
 ## - follow (Node3D): źródło jedzie z węzłem (from/to w jego układzie).
 func add_emitter(settings: Dictionary) -> void:
 	var emitter := settings.duplicate()
@@ -106,19 +123,14 @@ func add_emitter(settings: Dictionary) -> void:
 	_emitters.append(emitter)
 	while _emitters.size() > SmokeGpu.MAX_EMITTERS:
 		_emitters.pop_front()
-	var reach := maxf(emitter.get("radius", 1.0), maxf((emitter.get("velocity", Vector3.ZERO) as Vector3).length(),
-			emitter.get("spread", 0.0)) * 0.6) + 4.0
-	var from: Vector3 = (emitter.from as Vector3) - _corner
-	var to: Vector3 = (emitter.get("to", emitter.from) as Vector3) - _corner
-	var box := AABB(from, Vector3.ZERO).expand(to).grow(reach)
-	_bounds = box if _bounds.size == Vector3.ZERO else _bounds.merge(box)
 	_idle = 0.0
 
 
 func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	name = "SmokeField"
-	_cells = Vector3i((size / cell_size).ceil())
-	_cells.y = ceili(_cells.y / float(GROUP_HEIGHT)) * GROUP_HEIGHT
+	# Wymiary siatki są wielokrotnością bloku zajętości (i grupy roboczej w pionie, też 4).
+	var block := float(maxi(SmokeGpu.OCCUPANCY_BLOCK, GROUP_HEIGHT))
+	_cells = Vector3i((size / cell_size / block).ceil() * block)
 	_ground_y = _ground_height(world, center)
 	var extent := Vector3(_cells) * cell_size
 	_corner = Vector3(center.x - extent.x * 0.5, _ground_y - 1.0, center.z - extent.z * 0.5)
@@ -137,6 +149,9 @@ func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	_material.set_shader_parameter(&"wisp_noise", _detail_noise(false))
 	_material.set_shader_parameter(&"domain_size", extent)
 	_material.set_shader_parameter(&"extinction", EXTINCTION)
+	_material.set_shader_parameter(&"occupancy_block", cell_size * SmokeGpu.OCCUPANCY_BLOCK)
+	# Każdy obszar ma inny wycinek szumu, więc drobne kłęby nie powtarzają się przy kolejnych strzałach.
+	_material.set_shader_parameter(&"noise_offset", Vector3(randf(), randf(), randf()) * 200.0)
 	material_override = _material
 	world.add_child(self)
 	global_position = _corner + extent * 0.5
@@ -149,6 +164,7 @@ func _exit_tree() -> void:
 	visible = false
 	_material.set_shader_parameter(&"scalars", null)
 	_material.set_shader_parameter(&"light", null)
+	_material.set_shader_parameter(&"occupancy", null)
 	material_override = null
 	if _gpu:
 		_gpu.release()
@@ -161,15 +177,22 @@ func _process(delta: float) -> void:
 	if not _textures_bound:
 		_material.set_shader_parameter(&"scalars", _gpu.scalars_view)
 		_material.set_shader_parameter(&"light", _gpu.light_view)
+		_material.set_shader_parameter(&"occupancy", _gpu.occupancy_view)
 		_textures_bound = true
 	var dt := minf(delta, 1.0 / 30.0)
 	_time += dt
+	if _retire >= 0.0:
+		_retire += dt
+		_material.set_shader_parameter(&"fade", 1.0 - _retire / RETIRE_TIME)
+		if _retire >= RETIRE_TIME:
+			queue_free()
+			return
 	var emitter_data := _pack_emitters(dt)
 	if emitter_data.is_empty():
 		_idle += dt
-		if _idle > idle_lifetime:
-			queue_free()
-			return
+		if _idle > idle_lifetime and _retire < 0.0:
+			_start_retiring()
+	_follow_wind(dt)
 	var box_data := _pack_obstacles()
 	var params := _pack_params(dt, int(emitter_data.size() / (SmokeGpu.EMITTER_FLOATS * 4.0)),
 			int(box_data.size() / (SmokeGpu.BOX_FLOATS * 4.0)))
@@ -178,12 +201,50 @@ func _process(delta: float) -> void:
 	visible = true
 
 
-func _update_material(dt: float) -> void:
-	var extent := Vector3(_cells) * cell_size
+## Obszar przestaje przyjmować dym i łagodnie znika.
+func _start_retiring() -> void:
+	_retire = 0.0
+	_emitters.clear()
+
+
+## Obszar płynie z wiatrem (poziomo, o całe komórki), ale nie zostawia za sobą działających źródeł dymu.
+func _follow_wind(dt: float) -> void:
 	var wind := Wind.velocity()
-	_bounds = _bounds.grow((5.0 + wind.length()) * dt).intersection(AABB(Vector3.ZERO, extent))
-	_material.set_shader_parameter(&"bounds_min", _bounds.position)
-	_material.set_shader_parameter(&"bounds_max", _bounds.end)
+	_drift += Vector3(wind.x, 0.0, wind.z) * dt
+	_shift = Vector3i.ZERO
+	for axis in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		var cells := int(_drift[axis] / cell_size)
+		if cells == 0:
+			continue
+		if _keeps_emitters(axis, cells):
+			_shift[axis] = cells
+			_drift[axis] -= cells * cell_size
+		else:
+			_drift[axis] = clampf(_drift[axis], -cell_size, cell_size)
+	if _shift != Vector3i.ZERO:
+		_corner += Vector3(_shift) * cell_size
+		global_position = _corner + Vector3(_cells) * cell_size * 0.5
+
+
+## Czy po przesunięciu o `cells` komórek wzdłuż osi żadne działające źródło nie zbliży się do ściany
+## bardziej niż na EMITTER_MARGIN (źródło, które już jest bliżej, nie może się jeszcze bardziej oddalić).
+func _keeps_emitters(axis: int, cells: int) -> bool:
+	var size := _cells[axis] * cell_size
+	for emitter in _emitters:
+		for key in ["from", "to"]:
+			var point: Vector3 = emitter.get(key, emitter.from)
+			if emitter.has("follow") and is_instance_valid(emitter.follow):
+				point = (emitter.follow as Node3D).global_transform * (emitter["local_" + key] as Vector3)
+			var before := point[axis] - _corner[axis]
+			var after := before - cells * cell_size
+			var gap_before := minf(before, size - before)
+			var gap_after := minf(after, size - after)
+			if gap_after < EMITTER_MARGIN and gap_after < gap_before:
+				return false
+	return true
+
+
+func _update_material(dt: float) -> void:
 	if is_instance_valid(_sun):
 		_material.set_shader_parameter(&"sun_direction", _sun.global_basis.z.normalized())
 		_material.set_shader_parameter(&"sun_color", _sun.light_color)
@@ -203,14 +264,17 @@ func _update_material(dt: float) -> void:
 func _pack_params(dt: float, emitter_count: int, box_count: int) -> PackedByteArray:
 	var wind := Wind.velocity()
 	var sun_direction := _sun.global_basis.z.normalized() if is_instance_valid(_sun) else Vector3(0.3, 0.8, 0.5).normalized()
-	var bytes := PackedInt32Array([_cells.x, _cells.y, _cells.z, emitter_count, box_count, 0, 0, 0]).to_byte_array()
+	var bytes := PackedInt32Array([_cells.x, _cells.y, _cells.z, emitter_count,
+			box_count, _shift.x, _shift.y, _shift.z]).to_byte_array()
 	bytes.append_array(PackedFloat32Array([
 		_corner.x, _corner.y, _corner.z, cell_size,
 		wind.x, wind.y, wind.z, dt,
 		sun_direction.x, sun_direction.y, sun_direction.z, _ground_y,
-		buoyancy, vorticity, smoke_fade, 10.0,
-		dust_settling, 0.35, dust_fade, EXTINCTION,
-		soot_fade, _time, 3.0, 0.12,
+		buoyancy, vorticity, smoke_fade, 8.0,
+		dust_settling, 0.5, dust_fade, EXTINCTION,
+		soot_fade, _time, 4.0, 0.04,
+		turbulence, turbulence_scale, _seed, dust_weight,
+		mixing, 0.0, 0.0, 0.0,
 	]).to_byte_array())
 	return bytes
 
@@ -241,7 +305,8 @@ func _pack_emitters(dt: float) -> PackedByteArray:
 		data.append_array([velocity.x, velocity.y, velocity.z, emitter.get("spread", 0.0)])
 		data.append_array([emitter.get("smoke", 0.0) * strength, emitter.get("dust", 0.0) * strength,
 				emitter.get("soot", 0.0) * strength, emitter.get("heat", 0.0) * strength])
-		data.append_array([emitter.get("flat", 0.0), emitter.get("jitter", 0.0), emitter.get("expand", 0.0) * share, 0.0])
+		data.append_array([emitter.get("flat", 0.0), emitter.get("jitter", 0.0), emitter.get("expand", 0.0) * share,
+				emitter.get("seed", 0.0)])
 	_emitters = alive
 	return data.to_byte_array()
 

@@ -8,24 +8,29 @@ extends RefCounted
 ## Dlatego:
 ## - polecenie trzyma ten obiekt przy życiu (jest argumentem), więc usunięcie węzła w międzyczasie
 ##   niczego nie psuje,
-## - `ready` staje się true dopiero, gdy tekstury i ich widoki (`scalars_view`, `light_view`) istnieją.
+## - `ready` staje się true dopiero, gdy tekstury i ich widoki (`scalars_view`, `light_view`,
+##   `occupancy_view`) istnieją.
 ##   Wcześniej nie wolno ich dawać materiałowi, bo Godot podstawiłby pustą teksturę 2D.
 
 const SIM_SHADER := preload("res://shaders/smoke/smoke_sim.glsl")
 const PASSES: Array[StringName] = [&"obstacles", &"curl", &"advect_velocity", &"divergence", &"jacobi",
-		&"project", &"advect_scalars", &"correct_scalars", &"light"]
+		&"project", &"advect_scalars", &"correct_scalars", &"light", &"occupancy"]
 const GROUP := Vector3i(8, 4, 8)
 const MAX_EMITTERS := 24
 const MAX_BOXES := 16
 const EMITTER_FLOATS := 20
 const BOX_FLOATS := 28
-const PARAMS_BYTES := 128
+const PARAMS_BYTES := 160
+## Zgrubna siatka zajętości: jedna komórka na 4 x 4 x 4 komórki symulacji.
+const OCCUPANCY_BLOCK := 4
 
 ## Ustawione w wątku renderowania, czytane w głównym.
 var ready := false
 ## Widoki tekstur dla materiału: dym (r dym, g kurz, b sadza, a ciepło) i światło (x słońce, y niebo).
 var scalars_view := Texture3DRD.new()
 var light_view := Texture3DRD.new()
+## Zgrubna siatka: największa gęstość dymu w bloku (rysowanie przeskakuje puste bloki).
+var occupancy_view := Texture3DRD.new()
 
 var _cells: Vector3i
 var _pressure_iterations: int
@@ -69,6 +74,7 @@ static func _build(gpu: SmokeGpu) -> void:
 		gpu._textures[texture_name] = gpu._make_texture(rd, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT)
 	for texture_name in [&"pressure_a", &"pressure_b", &"divergence"]:
 		gpu._textures[texture_name] = gpu._make_texture(rd, RenderingDevice.DATA_FORMAT_R32_SFLOAT)
+	gpu._textures.occupancy = gpu._make_texture(rd, RenderingDevice.DATA_FORMAT_R32_SFLOAT, gpu._occupancy_cells())
 	for texture: RID in gpu._textures.values():
 		rd.texture_clear(texture, Color(0, 0, 0, 0), 0, 1, 0, 1)
 	gpu._buffers.params = rd.uniform_buffer_create(PARAMS_BYTES)
@@ -85,6 +91,7 @@ static func _build(gpu: SmokeGpu) -> void:
 	# Jesteśmy w wątku renderowania, więc widoki powstają od razu (nie czekają na kolejkę).
 	gpu.scalars_view.texture_rd_rid = gpu._textures.scalars_a
 	gpu.light_view.texture_rd_rid = gpu._textures.light
+	gpu.occupancy_view.texture_rd_rid = gpu._textures.occupancy
 	gpu.ready = true
 
 
@@ -110,14 +117,21 @@ func _build_sets(rd: RenderingDevice) -> void:
 			[6, "image", t.obstacles], [7, "image", t.scalars_c]])
 	_sets.light = _uniform_set(rd, &"light", [[3, "sampler", t.scalars_c], [4, "image", t.scalars_a],
 			[5, "image", t.light]])
+	_sets.occupancy = _uniform_set(rd, &"occupancy", [[3, "image", t.scalars_a], [4, "image", t.occupancy]])
 
 
-func _make_texture(rd: RenderingDevice, data_format: RenderingDevice.DataFormat) -> RID:
+func _occupancy_cells() -> Vector3i:
+	return (_cells + Vector3i.ONE * (OCCUPANCY_BLOCK - 1)) / OCCUPANCY_BLOCK
+
+
+func _make_texture(rd: RenderingDevice, data_format: RenderingDevice.DataFormat, size := Vector3i.ZERO) -> RID:
+	if size == Vector3i.ZERO:
+		size = _cells
 	var texture_format := RDTextureFormat.new()
 	texture_format.texture_type = RenderingDevice.TEXTURE_TYPE_3D
-	texture_format.width = _cells.x
-	texture_format.height = _cells.y
-	texture_format.depth = _cells.z
+	texture_format.width = size.x
+	texture_format.height = size.y
+	texture_format.depth = size.z
 	texture_format.format = data_format
 	texture_format.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT \
 			| RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
@@ -158,8 +172,7 @@ static func _step(gpu: SmokeGpu, params: PackedByteArray, emitters: PackedByteAr
 		rd.buffer_update(gpu._buffers.emitters, 0, emitters.size(), emitters)
 	if not boxes.is_empty():
 		rd.buffer_update(gpu._buffers.boxes, 0, boxes.size(), boxes)
-	var cells := gpu._cells
-	var groups := Vector3i(ceili(cells.x / float(GROUP.x)), ceili(cells.y / float(GROUP.y)), ceili(cells.z / float(GROUP.z)))
+	var groups := _groups(gpu._cells)
 	var steps: Array = [[&"obstacles", &"obstacles"], [&"curl", &"curl"], [&"advect_velocity", &"advect_velocity"],
 			[&"divergence", &"divergence"]]
 	for _i in int(gpu._pressure_iterations * 0.5):
@@ -167,13 +180,19 @@ static func _step(gpu: SmokeGpu, params: PackedByteArray, emitters: PackedByteAr
 		steps.append([&"jacobi", &"jacobi_ba"])
 	steps.append_array([[&"project", &"project"], [&"advect_scalars", &"advect_scalars"],
 			[&"correct_scalars", &"correct_scalars"], [&"light", &"light"]])
+	steps.append([&"occupancy", &"occupancy", _groups(gpu._occupancy_cells())])
 	var list := rd.compute_list_begin()
 	for pass_step: Array in steps:
+		var pass_groups: Vector3i = pass_step[2] if pass_step.size() > 2 else groups
 		rd.compute_list_bind_compute_pipeline(list, gpu._pipelines[pass_step[0]])
 		rd.compute_list_bind_uniform_set(list, gpu._sets[pass_step[1]], 0)
-		rd.compute_list_dispatch(list, groups.x, groups.y, groups.z)
+		rd.compute_list_dispatch(list, pass_groups.x, pass_groups.y, pass_groups.z)
 		rd.compute_list_add_barrier(list)
 	rd.compute_list_end()
+
+
+static func _groups(cells: Vector3i) -> Vector3i:
+	return Vector3i(ceili(cells.x / float(GROUP.x)), ceili(cells.y / float(GROUP.y)), ceili(cells.z / float(GROUP.z)))
 
 
 static func _release(gpu: SmokeGpu) -> void:
@@ -181,6 +200,7 @@ static func _release(gpu: SmokeGpu) -> void:
 	# i potoki znikają same razem z teksturami, buforami i shaderami, od których zależą.
 	gpu.scalars_view.texture_rd_rid = RID()
 	gpu.light_view.texture_rd_rid = RID()
+	gpu.occupancy_view.texture_rd_rid = RID()
 	var rd := RenderingServer.get_rendering_device()
 	var rids: Array[RID] = []
 	rids.append_array(gpu._textures.values())
