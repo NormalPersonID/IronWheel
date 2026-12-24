@@ -20,8 +20,10 @@ extends Node3D
 @export var engine_pitch_max := 1.5
 ## O ile wyżej gra nagranie pracy silnika (gdy praca to to samo nagranie co jałowy, brzmi jak wyższe obroty).
 @export var load_pitch_boost := 1.04
-## Jak szybko obroty silnika nadążają za prędkością (1/s). Mniej = płynniej.
-@export var engine_response := 2.5
+## Jak szybko obroty silnika nadążają (1/s). Mniej = płynniej, więcej = szybsza reakcja na gaz.
+@export var engine_response := 5.0
+## Głośność wycia skrzyni biegów na wstecznym (przy pełnej prędkości do tyłu).
+@export var reverse_whine_volume_db := -6.0
 ## Przy jakich prędkościach (km/h) zmienia się bieg (obroty na chwilę spadają).
 @export var gear_shifts_kmh: Array[float] = [18.0, 35.0, 55.0, 75.0]
 @export var engine_volume_db := -2.0
@@ -42,6 +44,7 @@ var _load: AudioStreamPlayer3D
 var _tires: AudioStreamPlayer3D
 var _traverse: AudioStreamPlayer3D
 var _elevation: AudioStreamPlayer3D
+var _whine: AudioStreamPlayer3D
 var _last_compression: Array[float] = []
 var _wheel_cooldown: Array[float] = []
 var _last_velocity := Vector3.ZERO
@@ -56,6 +59,7 @@ var _last_gear := 0
 ## Ostatnie wartości (do testów): wysokość silnika, głośność napędu wieży, liczba stuknięć i uderzeń.
 var engine_pitch := 1.0
 var traverse_level := 0.0
+var reverse_whine := 0.0
 var suspension_hits := 0
 var impacts := 0
 var last_impact_speed := 0.0
@@ -68,6 +72,7 @@ func _ready() -> void:
 	_tires = _loop("opony", -80.0)
 	_traverse = _loop("wieza", -80.0)
 	_elevation = _loop("dzialo_naped", -80.0)
+	_whine = _loop("skrzynia_wsteczny", -80.0)
 	if tank:
 		_last_velocity = tank.linear_velocity
 	if turret:
@@ -99,25 +104,36 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_engine(delta: float) -> void:
-	var speed := absf(tank.speed_kmh)
+	var forward_speed := tank.speed_kmh
+	var speed := absf(forward_speed)
 	var throttle := absf(tank.throttle_input)
-	_load_level = lerpf(_load_level, throttle, 1.0 - exp(-4.0 * delta))
-	# Biegi: w każdym biegu obroty rosną od dołu do góry, przy zmianie biegu na chwilę spadają.
-	var gear := 0
-	for shift in gear_shifts_kmh:
-		if speed > shift:
-			gear += 1
-	if gear != _last_gear:
-		_gear_dip = 0.07 if gear > _last_gear else -0.04
-		_last_gear = gear
+	# Gaz działa od razu (wciśnięcie: 0,1 s), puszczenie trochę wolniej.
+	_load_level = lerpf(_load_level, throttle, 1.0 - exp(-(14.0 if throttle > _load_level else 6.0) * delta))
+	var reversing := forward_speed < -1.0 or (tank.throttle_input < -0.1 and forward_speed < 3.0)
+	var rpm := 0.0
+	if reversing:
+		# Wsteczny: jeden bieg, obroty rosną z prędkością do tyłu, słychać wycie przekładni.
+		rpm = 0.1 + 0.55 * clampf(speed / maxf(tank.max_speed_reverse_kmh, 1.0), 0.0, 1.0) + 0.25 * _load_level
+		_last_gear = 0
+	else:
+		# Biegi: w każdym biegu obroty rosną od dołu do góry, przy zmianie biegu lekko spadają.
+		var gear := 0
+		for shift in gear_shifts_kmh:
+			if speed > shift:
+				gear += 1
+		if gear != _last_gear:
+			_gear_dip = 0.07 if gear > _last_gear else -0.04
+			_last_gear = gear
+		var low := 0.0 if gear == 0 else gear_shifts_kmh[gear - 1]
+		var high := tank.max_speed_forward_kmh if gear >= gear_shifts_kmh.size() else gear_shifts_kmh[gear]
+		var in_gear := clampf((speed - low) / maxf(high - low, 1.0), 0.0, 1.0)
+		rpm = 0.1 + 0.4 * in_gear + 0.3 * float(gear) / maxf(gear_shifts_kmh.size(), 1.0) + 0.25 * _load_level
 	_gear_dip = lerpf(_gear_dip, 0.0, 1.0 - exp(-3.0 * delta))
-	var low := 0.0 if gear == 0 else gear_shifts_kmh[gear - 1]
-	var high := tank.max_speed_forward_kmh if gear >= gear_shifts_kmh.size() else gear_shifts_kmh[gear]
-	var in_gear := clampf((speed - low) / maxf(high - low, 1.0), 0.0, 1.0)
-	var rpm := clampf(0.1 + 0.45 * in_gear + 0.35 * float(gear) / maxf(gear_shifts_kmh.size(), 1.0) \
-			+ 0.1 * _load_level - _gear_dip, 0.0, 1.0)
-	# Obroty zmieniają się płynnie (silnik ma bezwładność), bez skoków przy zmianie biegu.
-	engine_pitch = lerpf(engine_pitch, lerpf(engine_pitch_idle, engine_pitch_max, rpm), 1.0 - exp(-engine_response * delta))
+	rpm = clampf(rpm - _gear_dip, 0.0, 1.0)
+	# Obroty idą w górę szybko (gaz), w dół wolniej (bezwładność silnika).
+	var target := lerpf(engine_pitch_idle, engine_pitch_max, rpm)
+	var response := engine_response * (2.5 if target > engine_pitch else 1.0)
+	engine_pitch = lerpf(engine_pitch, target, 1.0 - exp(-response * delta))
 	_idle.pitch_scale = engine_pitch
 	_load.pitch_scale = engine_pitch * load_pitch_boost
 	_idle.volume_db = engine_volume_db + linear_to_db(maxf(1.0 - _load_level * 0.6, 0.0001))
@@ -125,6 +141,11 @@ func _update_engine(delta: float) -> void:
 	var roll := clampf(speed / 60.0, 0.0, 1.0)
 	_tires.volume_db = linear_to_db(maxf(roll * _grounded_share(), 0.0001)) - 3.0
 	_tires.pitch_scale = 0.7 + 0.6 * roll
+	# Wycie skrzyni na wstecznym: wyższe i głośniejsze im szybciej do tyłu.
+	var whine := clampf(speed / maxf(tank.max_speed_reverse_kmh, 1.0), 0.0, 1.0) if reversing else 0.0
+	reverse_whine = lerpf(reverse_whine, whine, 1.0 - exp(-8.0 * delta))
+	_whine.volume_db = reverse_whine_volume_db + linear_to_db(maxf(sqrt(reverse_whine), 0.0001))
+	_whine.pitch_scale = 0.55 + 0.9 * reverse_whine
 
 
 func _grounded_share() -> float:

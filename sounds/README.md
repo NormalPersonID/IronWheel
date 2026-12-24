@@ -18,9 +18,11 @@ zastępczego. Nic więcej nie trzeba ustawiać.
 | `silnik_praca` | tak | ten sam silnik pod obciążeniem, średnie obroty (przy gazie). Bez tego pliku gra gra `silnik_jalowy` wyżej i głośniej | 1–4 s |
 | `opony` | tak | szum dużych opon toczących się po ziemi lub asfalcie | 2–5 s |
 | `wieza` | tak | elektryczny lub hydrauliczny napęd obrotu wieży (buczenie, wycie) | 1–3 s |
+| `skrzynia_wsteczny` | tak | wycie skrzyni biegów na wstecznym (czysty, wysoki ton) | 1–3 s |
 | `dzialo_naped` | tak | napęd podnoszenia działa (może być podobny do wieży, wyższy) | 1–3 s |
 | `strzal` | nie | wystrzał armaty (huk, bez długiego echa) | 1–3 s |
-| `strzal_echo` | nie | echo / pogłos po strzale (gra puszcza je chwilę po strzale) | 2–5 s |
+| `strzal_daleko` | nie | ten sam rodzaj strzału nagrany z daleka (huk z pogłosem); im dalej kamera, tym bardziej go słychać | 2–5 s |
+| `strzal_echo` | nie | zastępcze echo, gdy nie ma `strzal_daleko` | 2–5 s |
 | `zawieszenie` | nie | stuknięcie i skrzypnięcie zawieszenia (wjazd na próg, kamień) | 0,2–0,8 s |
 | `uderzenie` | nie | ciężkie metaliczne uderzenie wozu (lądowanie, zderzenie) | 0,5–2 s |
 | `luska` | nie | metalowa łuska spadająca na ziemię (brzęk) | 0,2–1 s |
@@ -75,3 +77,12 @@ nazwę autora i link w pliku `sounds/AUTORZY.md`.
   Speedenza 167841, żeby brzmiały jak duża łuska), `trafienie_ziemia`, `trafienie_ziemia_2` (KVV_Audio 800710).
 - `granat_salwa`, `granat_wystrzal`, `granat_wybuch`…`granat_wybuch_3`: prawdziwe granaty dymne Strykerów
   (DVIDS, domena publiczna): https://www.dvidshub.net/video/928479 (salwa 63,1 s, wystrzał 75,0 s, rozerwania 75,6 s, 76,3 s, 64,8 s). Strona dźwięku: `https://freesound.org/s/<numer>/`.
+- Z archiwum BBC Sound Effects (prawdziwe nagrania brytyjskiej armii, https://sound-effects.bbcrewind.co.uk,
+  w wyszukiwarce wpisz numer albo nazwę):
+  `luska`…`luska_6`: 07034221 „Tank Guns, shell cases thrown on to ground.”,
+  `trafienie_pancerz`: 07043209 „Chieftain Tank, firing armour piercing round. (Recorded close to recieving end.)”,
+  `trafienie_ziemia`: 07034220 „Tank Guns, 120mm gun fired three times. (Recorded at target end.)”,
+  `trafienie_ziemia_2`, `_3`: 07034213 „Tank Guns, 76mm high explosive shells fired three times. (Recorded at target end.)”,
+  `strzal_daleko`: 07043207 „Chieftain Tank, firing two rounds of 105mm shells. (Middle-distant perspective.)”,
+  `strzal_daleko_2`: 07034224 „Tank Guns, single shot with distant blast.”
+- `skrzynia_wsteczny`: na razie dźwięk z kodu (czysty ton przekładni).

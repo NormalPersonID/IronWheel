@@ -18,8 +18,8 @@ const RATE := 22050
 const SPEED_OF_SOUND := 343.0
 
 ## Nazwy dźwięków: zapętlone (silnik, opony, napędy wieży) i jednorazowe.
-const LOOPS := ["silnik_jalowy", "silnik_praca", "opony", "wieza", "dzialo_naped"]
-const ONE_SHOTS := ["strzal", "strzal_echo", "zawieszenie", "uderzenie", "luska", "trafienie_pancerz",
+const LOOPS := ["silnik_jalowy", "silnik_praca", "opony", "wieza", "dzialo_naped", "skrzynia_wsteczny"]
+const ONE_SHOTS := ["strzal", "strzal_daleko", "strzal_echo", "zawieszenie", "uderzenie", "luska", "trafienie_pancerz",
 		"trafienie_ziemia", "granat_wystrzal", "granat_salwa", "granat_wybuch"]
 
 ## Inne nazwy plików, które też pasują (np. nazwy nadane przez użytkownika w FL Studio).
@@ -30,9 +30,10 @@ const ALIASES := {
 ## Jak daleko słychać dźwięk: `unit_size` (do tej odległości w m pełna głośność, dalej cichnie)
 ## i poprawka głośności (dB). Głośne rzeczy (strzał, wybuchy) słychać daleko, drobne (łuska) tylko blisko.
 const REACH := {
-	"strzal": [60.0, 0.0], "strzal_echo": [60.0, 0.0], "trafienie_pancerz": [35.0, 0.0],
-	"trafienie_ziemia": [40.0, 0.0], "granat_wybuch": [30.0, 0.0], "granat_salwa": [20.0, 0.0],
-	"granat_wystrzal": [15.0, 0.0], "uderzenie": [15.0, 0.0], "zawieszenie": [10.0, 0.0], "luska": [6.0, 0.0],
+	"strzal": [15.0, 0.0], "strzal_daleko": [250.0, -6.0], "strzal_echo": [80.0, 0.0],
+	"trafienie_pancerz": [30.0, 0.0], "trafienie_ziemia": [35.0, 0.0], "granat_wybuch": [25.0, 0.0],
+	"granat_salwa": [18.0, 0.0], "granat_wystrzal": [15.0, 0.0], "uderzenie": [15.0, 0.0],
+	"zawieszenie": [12.0, 0.0], "luska": [10.0, 0.0],
 }
 
 static var _cache := {}
@@ -168,8 +169,10 @@ static func _placeholder(sound_name: String) -> AudioStreamWAV:
 			samples = _motor(1.0, 330.0)
 		"strzal":
 			samples = _blast(1.6, 0.9, 45.0)
-		"strzal_echo":
+		"strzal_echo", "strzal_daleko":
 			samples = _echo(2.5)
+		"skrzynia_wsteczny":
+			samples = _gear_whine(1.0)
 		"zawieszenie":
 			samples = _thump(0.35, 70.0, 0.25)
 		"uderzenie":
@@ -222,6 +225,21 @@ static func _engine(seconds: float, firing_hz: float, roughness: float) -> Packe
 		low += (randf_range(-1, 1) - low) * 0.08
 		out[i] = (pulse - 0.25) * 0.55 + sin(TAU * t * firing_hz * 2.0) * 0.12 + low * roughness
 	return _fade_loop(out)
+
+
+## Wycie przekładni (zęby prostych kół zębatych na wstecznym): czysty ton z harmonicznymi,
+## lekko falujący, z odrobiną szumu. Ton to całkowita liczba w sekundzie, więc pętla jest płynna.
+static func _gear_whine(seconds: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(seconds * RATE))
+	var low := 0.0
+	for i in out.size():
+		var t := float(i) / RATE
+		var wobble := 1.0 + 0.004 * sin(TAU * 3.0 * t)
+		low += (randf_range(-1, 1) - low) * 0.2
+		out[i] = (sin(TAU * 620.0 * t * wobble) * 0.45 + sin(TAU * 1240.0 * t * wobble) * 0.2
+				+ sin(TAU * 1860.0 * t) * 0.08) * (0.85 + 0.15 * sin(TAU * 11.0 * t)) + low * 0.05
+	return out
 
 
 static func _rumble(seconds: float) -> PackedFloat32Array:

@@ -46,6 +46,23 @@ func _run() -> void:
 	print("== Hamowanie: uderzeń %d (powinno być 0)" % audio.impacts)
 	_check(audio.impacts == 0, "zwykłe hamowanie słychać jako uderzenie")
 
+	var throttle_start := audio.engine_pitch
+	Input.action_press("drive_forward")
+	await _wait(0.3)
+	Input.action_release("drive_forward")
+	print("== Gaz na 0,3 s: silnik z %.2f do %.2f" % [throttle_start, audio.engine_pitch])
+	_check(audio.engine_pitch > throttle_start + 0.05, "silnik nie reaguje od razu na gaz")
+	await _wait(2.0)
+	Input.action_press("drive_backward")
+	await _wait(4.0)
+	print("== Do tyłu (%.0f km/h): wycie skrzyni %.2f, silnik %.2f" % [tank.speed_kmh, audio.reverse_whine, audio.engine_pitch])
+	_check(audio.reverse_whine > 0.4, "nie słychać skrzyni na wstecznym")
+	Input.action_release("drive_backward")
+	Input.action_press("brake")
+	await _wait(3.0)
+	Input.action_release("brake")
+	_check(audio.reverse_whine < 0.1, "skrzynia wyje po zatrzymaniu")
+
 	Input.action_press("turret_left")
 	await _wait(1.0)
 	var turning := audio.traverse_level
