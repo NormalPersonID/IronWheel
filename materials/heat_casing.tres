@@ -1,6 +1,6 @@
-[gd_resource type="ShaderMaterial" format=3]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://cf1mx702a4huh"]
 
-[ext_resource type="Shader" path="res://shaders/heat.gdshader" id="1_heat"]
+[ext_resource type="Shader" uid="uid://crymtfefn3n64" path="res://shaders/heat.gdshader" id="1_heat"]
 
 [resource]
 render_priority = -2

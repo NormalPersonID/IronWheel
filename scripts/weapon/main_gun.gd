@@ -144,6 +144,15 @@ func fire() -> void:
 			_muzzle_point, 1 << (Turret.OWN_VEHICLE_LAYER - 1))
 	WeaponEffects.sabot_discard(world, muzzle, direction * muzzle_velocity)
 
+	SoundLibrary.play_at(world, "strzal", muzzle, 6.0)
+	# Strzał z daleka (huk z pogłosem od otoczenia): słychać go razem z bliskim, a im dalej kamera,
+	# tym bardziej przeważa, bo cichnie wolniej. Bez tego nagrania gra dodaje zastępcze echo.
+	if SoundLibrary.has_file("strzal_daleko"):
+		SoundLibrary.play_at(world, "strzal_daleko", muzzle, 4.0)
+	else:
+		get_tree().create_timer(randf_range(0.25, 0.45)).timeout.connect(func() -> void:
+			if is_instance_valid(world):
+				SoundLibrary.play_at(world, "strzal_echo", muzzle + direction * 40.0, -4.0))
 	body.apply_impulse(-direction * recoil_impulse, _gun.global_position - body.global_position)
 	_animate_recoil()
 	_animate_casing_ejection()

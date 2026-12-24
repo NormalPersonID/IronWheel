@@ -15,6 +15,8 @@ const IGNORE_TANK_TIME := 0.3
 ## Leżące łuski (bez typu, bo mogą tu być już usunięte łuski, które znikły same po czasie).
 static var _alive: Array = []
 
+var _last_clink := -1.0
+
 
 ## Tworzy łuskę z modelem `mesh_source` (łuska z Blendera) i wyrzuca ją z daną prędkością.
 static func eject(world: Node, mesh_source: MeshInstance3D, tank: PhysicsBody3D, at: Transform3D,
@@ -27,6 +29,10 @@ static func eject(world: Node, mesh_source: MeshInstance3D, tank: PhysicsBody3D,
 	material.bounce = 0.35
 	material.friction = 0.6
 	casing.physics_material_override = material
+	# Brzęk przy uderzeniu o ziemię albo wóz (głośność z prędkości, nie częściej niż co 0,12 s).
+	casing.contact_monitor = true
+	casing.max_contacts_reported = 2
+	casing.body_entered.connect(casing._on_hit)
 	var shape := CollisionShape3D.new()
 	var cylinder := CylinderShape3D.new()
 	var box := mesh_source.mesh.get_aabb() if mesh_source and mesh_source.mesh else AABB(Vector3(-0.04, 0, -0.04), Vector3(0.08, 0.7, 0.08))
@@ -61,3 +67,13 @@ static func eject(world: Node, mesh_source: MeshInstance3D, tank: PhysicsBody3D,
 		if is_instance_valid(oldest):
 			oldest.queue_free()
 	return casing
+
+
+func _on_hit(_body: Node) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	var speed := linear_velocity.length()
+	if speed < 0.6 or now - _last_clink < 0.12:
+		return
+	_last_clink = now
+	SoundLibrary.play_at(get_parent(), "luska", global_position, linear_to_db(clampf(speed / 6.0, 0.15, 1.0)),
+			randf_range(0.93, 1.0))

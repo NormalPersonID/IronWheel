@@ -6,6 +6,7 @@
 [ext_resource type="Script" uid="uid://ck41irixdjs4m" path="res://scripts/turret.gd" id="4_turret"]
 [ext_resource type="Script" uid="uid://bxd8x0akukfc2" path="res://scripts/weapon/main_gun.gd" id="5_gun"]
 [ext_resource type="Script" path="res://scripts/weapon/smoke_launcher.gd" id="6_smoke"]
+[ext_resource type="Script" path="res://scripts/audio/vehicle_audio.gd" id="7_audio"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
 size = Vector3(3.3, 1.4, 7.3)
@@ -53,4 +54,10 @@ turret = NodePath("../Turret")
 [node name="SmokeLauncher" type="Node" parent="." node_paths=PackedStringArray("model", "turret")]
 script = ExtResource("6_smoke")
 model = NodePath("../Model")
+turret = NodePath("../Turret")
+
+[node name="VehicleAudio" type="Node3D" parent="." node_paths=PackedStringArray("tank", "turret")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, -2.3)
+script = ExtResource("7_audio")
+tank = NodePath("..")
 turret = NodePath("../Turret")

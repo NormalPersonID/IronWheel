@@ -170,6 +170,8 @@ func _set_active(on: bool) -> void:
 		(_screen.material as ShaderMaterial).set_shader_parameter(&"glitch", 0.0)
 	_active = on
 	visible = on
+	# W celowniku słychać świat jak z wnętrza wozu (przytłumiony).
+	SoundLibrary.set_inside(on)
 	_holding = false
 	_offset = Vector2.ZERO
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
