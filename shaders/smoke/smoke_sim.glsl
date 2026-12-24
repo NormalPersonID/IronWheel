@@ -471,10 +471,13 @@ void main() {
 			+ texelFetch(scalars_advected, clamp_cell(c - ivec3(0, 0, 1)), 0);
 	s += min(p.c5.x * dt / (h * h), 0.15) * (around - 6.0 * advected);
 
-	// Przy ścianach obszaru dym rzednie, zamiast znikać nagle na granicy.
+	// Przy ścianach obszaru dym rzednie, zamiast znikać nagle na granicy. Szerokość tego pasa zmienia się
+	// z szumem (w przestrzeni i powoli w czasie), więc dym nie kończy się równą ścianą.
+	vec3 w = world_of(c);
 	vec3 from_wall = min(vec3(c), vec3(p.size.xyz - 1) - vec3(c)) * h;
 	float wall = min(min(from_wall.x, from_wall.z), from_wall.y + 100.0 * float(c.y < p.size.y / 2));
-	s *= 1.0 - (1.0 - smoothstep(0.0, p.c3.z, wall)) * min(1.0, 3.0 * dt);
+	float soft = p.c3.z * (0.4 + 1.2 * value_noise(w * 0.09 + vec3(0.0, p.c3.y * 0.05, 0.0)));
+	s *= 1.0 - (1.0 - smoothstep(0.0, soft, wall)) * min(1.0, 3.0 * dt);
 
 	s.r *= exp(-p.c1.z * dt);
 	s.g *= exp(-p.c2.z * dt);
@@ -482,7 +485,6 @@ void main() {
 	// Bardzo gorący gaz (świecący) stygnie w ułamku sekundy, ciepły kilka sekund i przez ten czas się unosi.
 	s.a *= exp(-(p.c1.w * max(s.a - 1.0, 0.0) + 0.3) * dt);
 
-	vec3 w = world_of(c);
 	for (int i = 0; i < p.size.w; i++) {
 		Emitter e = emitters[i];
 		vec3 away;

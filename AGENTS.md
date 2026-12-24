@@ -100,7 +100,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 - Wszystko, co dotyka RenderingDevice, robi `SmokeGpu` przez `RenderingServer.call_on_render_thread`. Godot może renderować w osobnym wątku (u użytkownika tak było i dawało tysiące błędów `uniform_set_create`), więc: nie wywołuj RenderingDevice z głównego wątku, materiał dostaje `Texture3DRD` dopiero po `SmokeGpu.ready`, a przed zwolnieniem tekstur materiał przestaje ich używać. Sprawdzaj zmiany także z `--render-thread separate`.
 - Programowy Vulkan (lavapipe) rysuje dym bardzo wolno (kilka sekund na klatkę przy kilku obszarach). Długie testy obciążeniowe z oknem rób krótkie (kilka strzałów) i z `timeout`.
 - Plik `.glsl` ma kilka wersji (`#[versions]`, w kodzie potrzebna linia `#VERSION_DEFINES`). Po zmianie `.glsl` uruchom import (`godot --headless --path . --import`), bo uruchomienie ze `--script` nie importuje plików na nowo.
-- Zasłona dymna z granatów ma osobne obszary `SmokeField` (`screen`, 80 × 20 × 80 m, komórka 0,65 m, najwyżej 3): dym trzyma się kilka minut i zasłania termowizję (`thermal_block` w `smoke_render.gdshader`). Dym z działa trafia zawsze do zwykłych obszarów.
+- Zasłona dymna z granatów ma osobne obszary `SmokeField` (`screen`, 80 × 20 × 80 m, komórka 0,55 m, najwyżej 3): zasłania termowizję (`thermal_block` w `smoke_render.gdshader`). Dym z działa w zasięgu zasłony trafia do jej obszaru (dwa nachodzące obszary rysują się jeden na drugim).
 - Wiatr pochodzi z węzła `Wind` na mapie. Mapa bez tego węzła jest bezwietrzna.
 - Własny ogień przy wylocie ma warstwę `Turret.OWN_VEHICLE_LAYER` (20), więc nie widać go w celowniku strzelającego.
 
@@ -138,7 +138,7 @@ godot --path . --display-driver x11 --rendering-driver vulkan --fixed-fps 60 --r
       --script tools/capture/effects_capture.gd -- /tmp/muzzle.png muzzle
 ```
 
-- **Użytkownik nie chce czekać na jedno polecenie po kilkanaście minut.** Zrzutów z dymem granatów rób jak najmniej (jeden na zmianę, mała rozdzielczość). `grenades` (8 s) trwa ok. 10 min, `grenades_front` (20 s) ok. 20 min nawet przy 480x270. Zwykłe testy (`tools/run_tests.sh`) trwają ok. 1 min.
+- **Użytkownik nie chce czekać na jedno polecenie po kilkanaście minut.** Zrzutów z dymem granatów rób jak najmniej (jeden na zmianę, mała rozdzielczość). `grenades` (5 s) trwa ok. 7 min przy 480x270 (`RES=480x270`), `grenades_front` (20 s) ok. 20 min. Zwykłe testy (`tools/run_tests.sh`) trwają ok. 1 min.
 - Widoki: `grenades` (salwa granatów dymnych z tyłu i z boku wozu, 8 s), `grenades_front` (z przodu, 20 s), `grenades_thermal` (celownik w termowizji, salwa granatów przed celem), `muzzle` (bok wozu), `flash` (klatki 1–9: sam ogień), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `orbit` (czas staje, kamera obiega dym), `source` (trzy węzły `SmokeSource`, bez strzału), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
 - Najpierw uruchom import (patrz wyżej), inaczej nowe shadery obliczeniowe mogą być nieaktualne.
 - Potrzebny jest serwer X (Xvfb, np. `DISPLAY=:99`) i sterownik Vulkan lavapipe z Mesy (`mesa-vulkan-drivers`, `VK_ICD_FILENAMES` wskazuje jego plik `lvp_icd.json`). Jeden zrzut trwa 2–5 minut.

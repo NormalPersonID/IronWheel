@@ -190,7 +190,7 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 **Jak to działa:**
 - `scripts/weapon/smoke_launcher.gd` (węzeł `SmokeLauncher` w `scenes/tank.tscn`) po `Turret.parts_ready` znajduje 56 części `Granat Dymny*`, liczy oś każdej rury i dzieli je na grupy z położenia: `dach_przod` 12, `dach_tyl` 8, `wieza_lewa`/`wieza_prawa` 9, `kadlub_przod_lewy`/`prawy` 3, `kadlub_tyl_lewy`/`prawy` 6. W grupie kolejność: najbliżej przodu wozu, potem wyżej, potem od zewnątrz. Gra wypisuje grupy w panelu Output.
 - `scripts/weapon/smoke_grenade.gd`: lot (grawitacja, opór, obrót, promień zderzeń co krok), przy wylocie mały błysk i obłoczek, za granatem cienka smuga. Rozerwanie: kula ognia, światło (rozświetla dym), iskry, drobiny płonącego fosforu, kula dymu z rozprężaniem, potem przez 2–3 s chmura gęstnieje i opada. Dwa większe płonące kawałki spadają łukiem, dymią w locie i 25–45 s na ziemi (dzięki nim zasłona trzyma się długo).
-- Dym zasłony trafia do osobnych obszarów `SmokeField` (`screen`, 80 × 20 × 80 m, komórka 0,65 m), opis w [docs/DYM.md](DYM.md). W termowizji zasłania tak jak w dzień i wygląda jak szara ściana.
+- Dym zasłony trafia do osobnych obszarów `SmokeField` (`screen`, 80 × 20 × 80 m, komórka 0,55 m), opis w [docs/DYM.md](DYM.md). W termowizji zasłania tak jak w dzień i wygląda jak szara ściana.
 - HUD pokazuje drugi wiersz „DYM [V]: tryb, salw N, GOTOWE / ŁADOWANIE / PUSTE”, a celownik przycisk „DYM [G/V]” po prawej.
 - `tests/turret_test.gd` bierze teraz szybkość wieży i kąty działa z Inspectora (wcześniej były wpisane na stałe 32°/s i +12°), więc zmiany użytkownika nie psują testu. Doszło sprawdzenie ogranicznika w dół.
 
@@ -208,6 +208,12 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 2. Iskry i drobiny fosforu są bardziej pomarańczowe i jaśniejsze. Płonące kawałki świecą na pomarańczowo, mają światło i ciągną dym.
 3. „Przez dym w termowizji prześwituje czołg”: ciepło celów (`shaders/heat.gdshader`, nakładka dodająca jasność) rysowało się po dymie. Teraz ma `render_priority = -2` (dym ma −1), więc dym je zakrywa. Dym zasłonowy jest też w termowizji 3 razy gęstszy niż w dzień.
 4. Zasięg rozerwania do wyboru klawiszem **B**: 20, 30 (na start), 40 albo 50 m (`burst_ranges` w Inspectorze `SmokeLauncher`). Gra sama dobiera prędkość wylotu każdej rury tak, żeby granat rozerwał się w tej odległości ok. 8 m nad ziemią (`burst_altitude`). Test: odchyłka do ok. 3 m, wysokość 7–9 m.
+
+**Poprawki po drugim teście użytkownika** („kształt kapsuł, równa ściana przy znikaniu, dym z lufy prześwituje przez zasłonę, trochę za gęsto”):
+1. Kapsuły brały się ze źródeł dymu w kształcie pionowych walców. Teraz z każdego granatu rozlatuje się 7–9 kawałków fosforu jak płatki kwiatu (każdy z inną siłą), a na ziemi każdy dymi krótkimi kłębkami co 0,2–0,5 s, za każdym razem w trochę innym miejscu, z inną siłą i kierunkiem. Obszar zasłony ma mocniejsze zawirowania (`turbulence` 10, kłęby ok. 3 m) i drobniejszą siatkę (0,55 m). Chmura jest luźna i nierówna.
+2. Równa ściana przy znikaniu to była granica obszaru dymu. Teraz pas przy ścianach, w którym dym zanika, ma 16 m w obszarze zasłony i zmienia szerokość z szumem (`smoke_sim.glsl`), a przy rysowaniu dym też zanika nierówno (`wall_soft` w `smoke_render.gdshader`).
+3. Dym z lufy prześwitywał, bo był w osobnym obszarze rysowanym na wierzchu zasłony. Teraz dym z działa i kurz w zasięgu zasłony trafiają do jej obszaru (`SmokeField.at`).
+4. Mniej gęsto: dym, który odpłynął z wiatrem, rzednie szybciej (`smoke_fade` 0,03), a zasłonę podtrzymują dymiące kawałki na ziemi (40–70 s, coraz słabiej).
 
 Źródła o prawdziwych granatach: [M243 smoke grenade launcher (Wikipedia)](https://en.wikipedia.org/wiki/M243_smoke_grenade_launcher): L8 daje chmurę od ziemi do ok. 7 m, 20–50 m od wozu, w 2–6 s. [Army Guide, L8](https://www.army-guide.com/eng/product3823.html): płonące kawałki fosforu spadają na ziemię i dalej dymią. [Army Guide](https://army-guide.com/eng/product3836.html): zasłona trzyma się ok. 3 minut.
 

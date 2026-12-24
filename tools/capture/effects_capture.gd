@@ -9,7 +9,7 @@ extends SceneTree
 ## wind (z daleka przez 15 s: dym płynie z wiatrem i unosi się), flash (bok wozu, klatki 1-9: sam ogień),
 ## orbit (1 s po strzale czas staje, a kamera obiega dym: wygląd nie może zależeć od strony),
 ## source (bez strzału: trzy węzły SmokeSource, jasny dym, kurz i czarny dym, przez 5 s),
-## grenades (salwa granatów dymnych w trybie PRZÓD, widok z tyłu i z boku wozu, przez 8 s),
+## grenades (salwa granatów dymnych w trybie PRZÓD, widok z tyłu i z boku wozu, przez 5 s),
 ## grenades_front (salwa, widok z przodu jak od wroga, 70 m przed wozem, przez 20 s: czy zasłona zakrywa wóz),
 ## grenades_thermal (celownik w termowizji na cel 200 m, salwa granatów: zasłona ma zasłonić cel).
 
@@ -18,7 +18,7 @@ const DRIVE_FRAMES := [10, 50, 90, 130, 180, 240]
 const WIND_FRAMES := [5, 60, 180, 360, 600, 900]
 const FLASH_FRAMES := [1, 2, 3, 4, 6, 9]
 const SOURCE_FRAMES := [20, 60, 120, 180, 240, 300]
-const GRENADE_FRAMES := [20, 70, 110, 160, 280, 480]
+const GRENADE_FRAMES := [20, 60, 100, 150, 220, 300]
 const GRENADE_FRONT_FRAMES := [30, 150, 300, 600, 900, 1200]
 
 func _initialize() -> void:

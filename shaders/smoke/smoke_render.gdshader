@@ -53,6 +53,8 @@ uniform float glow_strength = 1.0;
 // 1 = dym zasłonowy z granatów (wielospektralny): w termowizji zasłania tak samo jak w dzień
 // i widać go jako szarą ścianę. 0 = dym prochowy i kurz: w termowizji prawie przezroczyste.
 uniform float thermal_block : hint_range(0.0, 1.0) = 0.0;
+// Pas przy bocznych ścianach obszaru (m), w którym dym łagodnie i nierówno zanika (bez prostej krawędzi).
+uniform float wall_soft = 2.0;
 
 float henyey_greenstein(float cos_angle, float g) {
 	float g2 = g * g;
@@ -136,6 +138,8 @@ void fragment() {
 		float edge = 1.0 - smoothstep(0.02, 0.9, raw);
 		float erosion = edge * 0.6 * detail_strength;
 		float density = raw * smoothstep(erosion, erosion + 0.3, shape) * (0.75 + 0.5 * shape);
+		vec2 to_wall = min(local.xz, domain_size.xz - local.xz);
+		density *= smoothstep(0.0, wall_soft * (0.5 + shape), min(to_wall.x, to_wall.y));
 		// Gorący gaz bez dymu też trochę zasłania (świeci i jest „gęsty” optycznie).
 		float hot = glow * 0.5 * (0.5 + shape);
 		// Dym zasłonowy jest w termowizji jeszcze gęstszy niż w dzień (cząstki fosforu zatrzymują podczerwień),

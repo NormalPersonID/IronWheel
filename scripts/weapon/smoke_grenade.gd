@@ -10,8 +10,8 @@ extends Node3D
 ## - granat leci łukiem, obracając się, i rozrywa się, gdy przeleci w poziomie `burst_distance` m
 ##   (SmokeLauncher dobiera prędkość tak, żeby był wtedy na zadanej wysokości),
 ## - błysk, pomarańczowe iskry i drobiny fosforu, mały obłoczek w miejscu rozerwania,
-## - 5-7 płonących kawałków rozlatuje się nieregularnie na boki i w dół: każdy ciągnie dym, a na ziemi
-##   dymi jeszcze 50-90 s. Chmura gęstnieje stopniowo, ma nieregularny kształt (inny przy każdym granacie)
+## - 7-9 płonących kawałków rozlatuje się na boki i w dół jak płatki kwiatu, każdy z cienką smugą, a na ziemi
+##   dymi 40-70 s nierównymi kłębkami. Chmura gęstnieje stopniowo i ma nieregularny kształt (inny przy każdym granacie)
 ##   i sięga od miejsca rozerwania do ziemi.
 ## Dym trafia do obszaru zasłony dymnej (SmokeField z `screen`), więc zasłania też termowizję.
 ## Granat, który uderzy w coś przed rozerwaniem (ziemia, wóz), rozrywa się w miejscu uderzenia.
@@ -169,34 +169,39 @@ static func burst(world: Node, point: Vector3, velocity: Vector3, center: Vector
 	var field := SmokeField.at(world, point, center, Vector3.ZERO, true)
 	if field == null:
 		return
-	# Mały obłoczek w miejscu rozerwania (nie gruba kula: zasłonę robią spadające kawałki).
-	field.add_emitter({
-		from = point, radius = randf_range(0.9, 1.3), duration = 0.12, velocity = drift, spread = randf_range(4.0, 7.0),
-		push = 0.6, smoke = randf_range(18.0, 26.0), heat = 0.8, jitter = 6.0, expand = randf_range(5.0, 8.0),
-		seed = randf() * 100.0,
-	})
-	# Płonące kawałki rozlatują się nieregularnie: każdy kierunek z innym zasięgiem, więc chmura
-	# ma za każdym razem inny, postrzępiony kształt.
-	var pieces := randi_range(5, 7)
+	# Mały, nierówny obłoczek w miejscu rozerwania (kilka kłębków w różne strony, nie jedna kula).
+	for _i in randi_range(3, 5):
+		var out := Vector3(randf_range(-1, 1), randf_range(-0.6, 0.6), randf_range(-1, 1)).normalized()
+		field.add_emitter({
+			from = point, to = point + out * randf_range(0.8, 2.0), radius = randf_range(0.5, 0.9), duration = 0.1,
+			velocity = out * randf_range(4.0, 9.0) + drift, push = 0.6, smoke = randf_range(10.0, 18.0), heat = 0.5,
+			jitter = 5.0, expand = randf_range(2.0, 4.0), seed = randf() * 100.0,
+		})
+	# Płonące kawałki rozlatują się na boki i w dół jak płatki kwiatu, każdy z inną siłą, więc chmura
+	# jest za każdym razem inna: luźne smugi od miejsca rozerwania do ziemi, a potem dym z ziemi.
+	var pieces := randi_range(7, 9)
 	var turn := randf() * TAU
 	for i in pieces:
-		var angle := turn + TAU * (i + randf_range(-0.3, 0.3)) / pieces
+		var angle := turn + TAU * (i + randf_range(-0.35, 0.35)) / pieces
 		var out := Vector3(cos(angle), 0.0, sin(angle))
-		var speed := randf_range(2.0, 8.0)
 		var piece := BurningPiece.new()
 		world.add_child(piece)
-		piece.start(field, point, out * speed + Vector3.UP * randf_range(-2.0, 2.5) + drift, exclude)
+		piece.start(field, point, out * randf_range(3.0, 11.0) + Vector3.UP * randf_range(-1.0, 4.0) + drift, exclude)
 
 
-## Płonący kawałek fosforu: świecąca pomarańczowa kula z dymem, która spada i dymi na ziemi.
+## Płonący kawałek fosforu: świecąca pomarańczowa kula, która spada łukiem z cienką smugą dymu,
+## a na ziemi dymi nierównymi kłębkami (co chwilę w innym miejscu, z inną siłą), coraz słabiej.
 class BurningPiece extends Node3D:
 	var _velocity := Vector3.ZERO
 	var _exclude: Array[RID] = []
 	var _landed := false
+	var _field: SmokeField
 	var _glow: MeshInstance3D
 	var _light: OmniLight3D
 	var _burn_time := 0.0
 	var _age := 0.0
+	var _next_puff := 0.0
+	var _strength := 1.0
 
 	func start(field: SmokeField, at: Vector3, velocity: Vector3, exclude: Array[RID]) -> void:
 		name = "BurningPiece"
@@ -204,10 +209,12 @@ class BurningPiece extends Node3D:
 		global_position = at
 		_velocity = velocity
 		_exclude = exclude
-		_burn_time = randf_range(50.0, 90.0)
+		_field = field
+		_burn_time = randf_range(40.0, 70.0)
+		_strength = randf_range(0.6, 1.3)
 		var sphere := SphereMesh.new()
-		sphere.radius = 0.08
-		sphere.height = 0.16
+		sphere.radius = 0.07
+		sphere.height = 0.14
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.albedo_color = Color(1.0, 0.65, 0.25)
@@ -224,14 +231,10 @@ class BurningPiece extends Node3D:
 		_light.light_energy = 3.0
 		_light.omni_range = 5.0
 		add_child(_light)
-		# Jedno źródło na cały czas: pionowy słup od kawałka do 5 m nad nim (w locie to smuga w chmurze,
-		# na ziemi zasłona od ziemi do ok. 6-7 m, jak w prawdziwych granatach). Słabnie, gdy fosfor się
-		# dopala. Dym gromadzi się, więc zasłona gęstnieje stopniowo, a wiatr ją przesuwa.
-		var height := randf_range(4.0, 6.0)
+		# Cienka smuga w locie (wąska i postrzępiona, więc wiatr i zawirowania szybko ją rozrywają).
 		field.add_emitter({
-			follow = self, from = at, to = at + Vector3.UP * height, radius = randf_range(1.0, 1.4),
-			duration = _burn_time, fade_out = true, velocity = Vector3.UP * 0.8, spread = 0.6, push = 0.1,
-			smoke = randf_range(8.0, 11.0), heat = 1.0, jitter = 1.5, seed = randf() * 100.0,
+			follow = self, from = at, radius = 1.0, duration = 1.6, fade_out = true, velocity = Vector3.ZERO,
+			push = 0.05, smoke = randf_range(18.0, 26.0) * _strength, heat = 0.6, jitter = 2.5, seed = randf() * 100.0,
 		})
 
 	func _physics_process(delta: float) -> void:
@@ -248,9 +251,10 @@ class BurningPiece extends Node3D:
 			queue_free()
 			return
 		if _landed:
+			_smoke_on_ground(fade)
 			return
 		_velocity += Vector3.DOWN * GRAVITY * delta
-		_velocity -= _velocity * minf(1.2 * delta, 0.5)
+		_velocity -= _velocity * minf(1.0 * delta, 0.5)
 		var next := global_position + _velocity * delta
 		var query := PhysicsRayQueryParameters3D.create(global_position, next)
 		query.exclude = _exclude
@@ -260,3 +264,20 @@ class BurningPiece extends Node3D:
 		else:
 			global_position = hit.position + (hit.normal as Vector3) * 0.05
 			_landed = true
+			_next_puff = _age
+
+	## Na ziemi: co 0,2-0,5 s krótki kłębek w trochę innym miejscu, z inną siłą i kierunkiem.
+	## Z wielu takich kłębków powstaje luźna, nierówna chmura, a nie gładki słup.
+	func _smoke_on_ground(fade: float) -> void:
+		if _age < _next_puff or not is_instance_valid(_field) or _field.is_queued_for_deletion():
+			return
+		_next_puff = _age + randf_range(0.2, 0.5)
+		# Najpierw dymi mocno, potem coraz słabiej (fosfor się dopala).
+		var amount := _strength * randf_range(8.0, 16.0) * (0.25 + 0.75 * fade * fade)
+		var at := global_position + Vector3(randf_range(-0.8, 0.8), randf_range(0.3, 1.2), randf_range(-0.8, 0.8))
+		var drift := Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * 0.6
+		_field.add_emitter({
+			from = at, radius = randf_range(1.2, 2.0), duration = randf_range(0.25, 0.5),
+			velocity = Vector3.UP * randf_range(1.5, 3.0) + drift, push = 0.25, smoke = amount * 2.0,
+			heat = 0.6, jitter = 2.0, seed = randf() * 100.0,
+		})
