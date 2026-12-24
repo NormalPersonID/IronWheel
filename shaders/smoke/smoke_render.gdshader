@@ -50,6 +50,11 @@ uniform vec4 flash_position = vec4(0.0, -1000.0, 0.0, 1.0);
 uniform vec3 flash_color = vec3(0.0);
 // Jasność świecenia gorącego gazu.
 uniform float glow_strength = 1.0;
+// 1 = dym zasłonowy z granatów (wielospektralny): w termowizji zasłania tak samo jak w dzień
+// i widać go jako szarą ścianę. 0 = dym prochowy i kurz: w termowizji prawie przezroczyste.
+uniform float thermal_block : hint_range(0.0, 1.0) = 0.0;
+// Pas przy bocznych ścianach obszaru (m), w którym dym łagodnie i nierówno zanika (bez prostej krawędzi).
+uniform float wall_soft = 2.0;
 
 float henyey_greenstein(float cos_angle, float g) {
 	float g2 = g * g;
@@ -133,9 +138,14 @@ void fragment() {
 		float edge = 1.0 - smoothstep(0.02, 0.9, raw);
 		float erosion = edge * 0.6 * detail_strength;
 		float density = raw * smoothstep(erosion, erosion + 0.3, shape) * (0.75 + 0.5 * shape);
+		vec2 to_wall = min(local.xz, domain_size.xz - local.xz);
+		density *= smoothstep(0.0, wall_soft * (0.5 + shape), min(to_wall.x, to_wall.y));
 		// Gorący gaz bez dymu też trochę zasłania (świeci i jest „gęsty” optycznie).
 		float hot = glow * 0.5 * (0.5 + shape);
-		float sigma = (density + hot) * extinction * mix(1.0, 0.1 + 0.25 * min(s.a, 2.0), thermal);
+		// Dym zasłonowy jest w termowizji jeszcze gęstszy niż w dzień (cząstki fosforu zatrzymują podczerwień),
+		// więc gorący wóz za zasłoną nie prześwituje.
+		float thermal_see_through = mix(0.1 + 0.25 * min(s.a, 2.0), 3.0, thermal_block);
+		float sigma = (density + hot) * extinction * mix(1.0, thermal_see_through, thermal);
 		if (sigma > 0.0) {
 			vec3 source = vec3(0.0);
 			if (density > 0.0) {
@@ -152,7 +162,9 @@ void fragment() {
 			source += incandescence(s.a) * glow_strength * hot;
 			vec3 radiance = source / max(density + hot, 1e-4);
 			// W termowizji widać ciepło, a dym jest prawie przezroczysty.
-			radiance = mix(radiance, vec3(0.06 + 0.9 * min(s.a, 2.0)), thermal);
+			// Dym zasłonowy w termowizji: jednolita, lekko ciepła szarość (cząstki fosforu są cieplejsze od tła).
+			vec3 thermal_radiance = vec3(0.06 + 0.9 * min(s.a, 2.0) + thermal_block * 0.22);
+			radiance = mix(radiance, thermal_radiance, thermal);
 			float step_transmittance = exp(-sigma * dt);
 			color += transmittance * radiance * (1.0 - step_transmittance);
 			transmittance *= step_transmittance;

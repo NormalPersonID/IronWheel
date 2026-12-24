@@ -3,6 +3,6 @@
 [ext_resource type="Shader" path="res://shaders/heat.gdshader" id="1_heat"]
 
 [resource]
-render_priority = 0
+render_priority = -2
 shader = ExtResource("1_heat")
 shader_parameter/heat = 0.9

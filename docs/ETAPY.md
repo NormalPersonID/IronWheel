@@ -9,8 +9,8 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 | 3. Kolory | scalony | `etap-3-kolory` | #4 |
 | 4. Wieża, celownik, stabilizacja | scalony | `etap-4-wieza` | #5 |
 | 5. Ekran celownika, termowizja, zoom, cele | scalony | `etap-5-celownik` | #7 |
-| 6. Strzelanie APFSDS 75 mm, efekty, dym objętościowy | **czeka na test użytkownika** | `etap-6-strzelanie` | #8 |
-| 7. Granaty dymne (G) | **następny**, plan niżej | `etap-7-granaty-dymne` (od `main` po scaleniu etapu 6) | – |
+| 6. Strzelanie APFSDS 75 mm, efekty, dym objętościowy | scalony | `etap-6-strzelanie` | #8 |
+| 7. Granaty dymne (G) | **czeka na test użytkownika** | `etap-7-granaty-dymne` | #9 |
 
 ---
 
@@ -99,7 +99,7 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 
 ---
 
-## Etap 6: strzelanie z działa 75 mm pociskami APFSDS (PR #8, w toku)
+## Etap 6: strzelanie z działa 75 mm pociskami APFSDS (PR #8)
 
 **Wymagania użytkownika:**
 - strzał klawiszem F, pociski APFSDS z działa 75 mm z prędkością wylotową jak w RDF/LT,
@@ -130,6 +130,8 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 - `spent_casing.gd`: łuska jako bryła fizyczna (model `Luska` z Blendera). Przez 0,3 s ignoruje własny wóz, bo startuje w jego bryle zderzeń. W termowizji jest ciepła (`materials/heat_casing.tres`). Znika po 15 s, a naraz może leżeć najwyżej 25 łusek.
 - Kamera celownika stoi teraz na osi lufy, tuż przed wieżą, więc krzyż pokazuje dokładnie kierunek strzału (bez przesunięcia na bok). Zostaje tylko opad pocisku.
 - Amunicja i stan („GOTOWY”, „ŁADOWANIE”, „BRAK AMUNICJI”) są widoczne w HUD i na ekranie celownika.
+
+**Scalenie:** użytkownik potwierdził, że etap 6 (z poprawkami dymu) jest skończony. Przed scaleniem przeszły wszystkie testy (`camera`, `drive`, `gun`, `paint`, `smoke`, `turret`).
 
 **Wyniki testu (`tests/gun_test.tscn`):**
 - prędkość wylotowa 1460 m/s,
@@ -167,30 +169,55 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 
 ---
 
-## Etap 7: granaty dymne pod klawiszem G (następny)
+## Etap 7: granaty dymne pod klawiszem G (PR #9, w toku)
 
-**Zapowiedź użytkownika:** klawisz G wystrzeliwuje granaty dymne. Ma być użyty ten sam dym objętościowy co przy strzale i realistyczny efekt wybuchu granatów.
+**Wymagania użytkownika:**
+- G strzela granatami dymnymi, ten sam dym objętościowy co przy strzale, realistyczny wybuch.
+- Dwa tryby (przełączane V). Każde naciśnięcie G wystrzeliwuje z każdego miejsca wyrzutni po jednym granacie.
+  - **Tryb 1 (PRZÓD):** dach wieży z przodu (12 rur, 12 użyć), boki wieży (9 rur z każdej strony, 9 użyć: najpierw przednia kolumna, potem środkowa, potem tylna), przód kadłuba (3 z każdej strony, 3 użycia), tył kadłuba (6 z każdej strony, 6 użyć: najpierw przednie rury, potem tylne).
+  - **Tryb 2 (TYŁ):** tylko 8 rur z tyłu dachu wieży, po jednym granacie.
+- Przeładowanie 3 s.
+- Dym zasłania termowizję (wielospektralny).
+- Rury po strzale są puste, a granat z modelu leci.
+- Kąty działa ustawione przez użytkownika w Inspectorze i zapisane w `scenes/tank.tscn`: **+9,5° w górę, −15° w dół**. Użytkownik ustawił też obrót wieży **42°/s** (`traverse_speed_deg`) i czas przełączania termowizji **0,7 s** (`thermal_switch_time` w `scenes/main.tscn`). Te wartości mają zostać.
 
-**Co już jest:**
-- Model ma 56 granatów `Granat Dymny` (`Granat Dymny`, `.001` … `.055`), 56 osłon `Oslona Granatu Dymnego` i 15 mocowań `Montowanie Granatow dymnych` (materiał `GranatDymny`). Według `TurretGrouping` 38 granatów (9 mocowań) jest na górnej części wieży i obraca się z nią, a 18 granatów (6 mocowań) jest na kadłubie. Trzeba zapytać, czy kadłubowe też mają strzelać.
-- Dym: `SmokeField` i `SmokeSource` ([docs/DYM.md](DYM.md)). Ogień i błysk: `WeaponEffects._flash`, `_flash_light`.
+**Decyzje (do zmiany w Inspectorze węzła `SmokeLauncher`):**
+- Klawisz zmiany trybu: V, zasięgu: B (użytkownik nie podał klawiszy).
+- Prędkość wylotowa 22 m/s, zapalnik 2,3 s; granat rozrywa się też wcześniej, gdy opadając zejdzie na 5 m nad ziemię, albo gdy w coś uderzy. Wychodzi 20–35 m od wozu, 4–12 m nad ziemią (jak L8/M76: ok. 30 m).
+- Kierunek lotu to oś rury w modelu (z płaskiego dna granatu), więc salwa rozchodzi się wachlarzem tak, jak ustawione są rury. Rury na wieży obracają się z wieżą.
+- Granaty salwy wylatują co 0,06 s.
 
-**Jak to wygląda naprawdę (do odwzorowania):**
-- Mały ładunek wyrzuca salwę granatów z rur w wachlarzu przed wieżą (w kierunku, w który patrzy wieża). Granaty lecą ok. 30–50 m i rozrywają się kilka metrów nad ziemią z błyskiem i hukiem.
-- Z każdego granatu w ciągu 1–3 s wyrasta gęsta chmura. Chmury łączą się w ścianę, która zasłania wóz. Granaty z czerwonym fosforem dają białoszary dym i płonące kawałki, które spadają, dymiąc. Dym wielospektralny zasłania też termowizję.
-- Zasłona trzyma się zwykle od pół do kilku minut, zależnie od wiatru, a potem płynie z wiatrem i rzednie.
+**Jak to działa:**
+- `scripts/weapon/smoke_launcher.gd` (węzeł `SmokeLauncher` w `scenes/tank.tscn`) po `Turret.parts_ready` znajduje 56 części `Granat Dymny*`, liczy oś każdej rury i dzieli je na grupy z położenia: `dach_przod` 12, `dach_tyl` 8, `wieza_lewa`/`wieza_prawa` 9, `kadlub_przod_lewy`/`prawy` 3, `kadlub_tyl_lewy`/`prawy` 6. W grupie kolejność: najbliżej przodu wozu, potem wyżej, potem od zewnątrz. Gra wypisuje grupy w panelu Output.
+- `scripts/weapon/smoke_grenade.gd`: lot (grawitacja, opór, obrót, promień zderzeń co krok), przy wylocie mały błysk i obłoczek, za granatem cienka smuga. Rozerwanie: kula ognia, światło (rozświetla dym), iskry, drobiny płonącego fosforu, kula dymu z rozprężaniem, potem przez 2–3 s chmura gęstnieje i opada. Dwa większe płonące kawałki spadają łukiem, dymią w locie i 25–45 s na ziemi (dzięki nim zasłona trzyma się długo).
+- Dym zasłony trafia do osobnych obszarów `SmokeField` (`screen`, 80 × 20 × 80 m, komórka 0,55 m), opis w [docs/DYM.md](DYM.md). W termowizji zasłania tak jak w dzień i wygląda jak szara ściana.
+- HUD pokazuje drugi wiersz „DYM [V]: tryb, salw N, GOTOWE / ŁADOWANIE / PUSTE”, a celownik przycisk „DYM [G/V]” po prawej.
+- `tests/turret_test.gd` bierze teraz szybkość wieży i kąty działa z Inspectora (wcześniej były wpisane na stałe 32°/s i +12°), więc zmiany użytkownika nie psują testu. Doszło sprawdzenie ogranicznika w dół.
 
-**Do ustalenia z użytkownikiem na początku etapu** (zapytać, a nie zakładać):
-- ile granatów w salwie (np. 4, 6, 8) i z których rur, ile salw (w modelu jest 56 rur), czas przeładowania,
-- czy dym ma zasłaniać termowizję (dym wielospektralny),
-- czy rury mają być po strzale puste, a model granatu ma lecieć (jak lotka pocisku).
+**Wyniki testu (`tests/grenade_test.tscn`):**
+- grupy: 12, 8, 9, 9, 3, 3, 6, 6 rur,
+- salwy w trybie PRZÓD: 7, 7, 7, 5, 5, 5, 3, 3, 3, 1, 1, 1 granatów, potem PUSTE; tryb PRZÓD nie rusza rur z tyłu dachu,
+- przed upływem 3 s druga salwa nie leci,
+- granaty rozrywają się 20–35 m przed wozem, 4–12 m nad ziemią,
+- tryb TYŁ: 8 salw po 1 granacie, granat rozrywa się ok. 35 m za wozem.
 
-**Technicznie do zrobienia:**
-- Akcja `smoke_grenade` (G) w `project.godot` i węzeł np. `SmokeLauncher` w `scenes/tank.tscn`, który znajduje rury po nazwie `Granat Dymny`.
-- Lot granatu (balistyka jak w `projectile.gd`, ale wolniej), rozerwanie w powietrzu: błysk (`_flash`), światło, odłamki (`_burst`), duże źródło dymu z `expand` (rozprężanie), płonące kawałki z dymiącym śladem.
-- Zasłona jest szersza niż jeden obszar dymu (ok. 34 m) i obszarów może być najwyżej 4: trzeba dodać obszar większy albo o większej komórce dla zasłony, albo zwiększyć limit.
-- Zasłanianie termowizji: osobny kanał albo ustawienie w `SmokeField` (teraz w termowizji każdy dym jest prawie przezroczysty, `smoke_render.gdshader`).
-- Test w `tests/` (salwa, liczba granatów, przeładowanie) i zrzuty z `tools/capture/effects_capture.gd` (nowy widok).
+**Zrzut `grenades` (lavapipe):** chmury rosną w ciągu 1–3 s z kul w ścianę przed wozem, po 8 s łączą się w zasłonę.
+
+**Poprawki po pierwszym teście użytkownika:**
+1. „Dym od razu odpływa z wiatrem i odkrywa wóz, grube kłęby, wysoki granat nie zasłania do ziemi”: zasłonę robi teraz 5–7 płonących kawałków z każdego granatu. Rozlatują się nieregularnie na boki (przy każdym granacie inny kształt), spadają z dymem na ziemię i dymią tam 50–90 s słupem od ziemi do ok. 6 m. Zasłona gęstnieje stopniowo, stoi w miejscu przez dłuższy czas (źródła są na ziemi), a dym płynie z wiatrem. W miejscu rozerwania jest tylko mały obłoczek zamiast grubej kuli.
+2. Iskry i drobiny fosforu są bardziej pomarańczowe i jaśniejsze. Płonące kawałki świecą na pomarańczowo, mają światło i ciągną dym.
+3. „Przez dym w termowizji prześwituje czołg”: ciepło celów (`shaders/heat.gdshader`, nakładka dodająca jasność) rysowało się po dymie. Teraz ma `render_priority = -2` (dym ma −1), więc dym je zakrywa. Dym zasłonowy jest też w termowizji 3 razy gęstszy niż w dzień.
+4. Zasięg rozerwania do wyboru klawiszem **B**: 20, 30 (na start), 40 albo 50 m (`burst_ranges` w Inspectorze `SmokeLauncher`). Gra sama dobiera prędkość wylotu każdej rury tak, żeby granat rozerwał się w tej odległości ok. 8 m nad ziemią (`burst_altitude`). Test: odchyłka do ok. 3 m, wysokość 7–9 m.
+
+**Poprawki po drugim teście użytkownika** („kształt kapsuł, równa ściana przy znikaniu, dym z lufy prześwituje przez zasłonę, trochę za gęsto”):
+1. Kapsuły brały się ze źródeł dymu w kształcie pionowych walców. Teraz z każdego granatu rozlatuje się 7–9 kawałków fosforu jak płatki kwiatu (każdy z inną siłą), a na ziemi każdy dymi krótkimi kłębkami co 0,2–0,5 s, za każdym razem w trochę innym miejscu, z inną siłą i kierunkiem. Obszar zasłony ma mocniejsze zawirowania (`turbulence` 10, kłęby ok. 3 m) i drobniejszą siatkę (0,55 m). Chmura jest luźna i nierówna.
+2. Równa ściana przy znikaniu to była granica obszaru dymu. Teraz pas przy ścianach, w którym dym zanika, ma 16 m w obszarze zasłony i zmienia szerokość z szumem (`smoke_sim.glsl`), a przy rysowaniu dym też zanika nierówno (`wall_soft` w `smoke_render.gdshader`).
+3. Dym z lufy prześwitywał, bo był w osobnym obszarze rysowanym na wierzchu zasłony. Teraz dym z działa i kurz w zasięgu zasłony trafiają do jej obszaru (`SmokeField.at`).
+4. Mniej gęsto: dym, który odpłynął z wiatrem, rzednie szybciej (`smoke_fade` 0,03), a zasłonę podtrzymują dymiące kawałki na ziemi (40–70 s, coraz słabiej).
+
+Źródła o prawdziwych granatach: [M243 smoke grenade launcher (Wikipedia)](https://en.wikipedia.org/wiki/M243_smoke_grenade_launcher): L8 daje chmurę od ziemi do ok. 7 m, 20–50 m od wozu, w 2–6 s. [Army Guide, L8](https://www.army-guide.com/eng/product3823.html): płonące kawałki fosforu spadają na ziemię i dalej dymią. [Army Guide](https://army-guide.com/eng/product3836.html): zasłona trzyma się ok. 3 minut.
+
+**Na później:** dźwięk, uzupełnianie granatów.
 
 ---
 

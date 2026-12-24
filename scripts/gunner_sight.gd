@@ -137,6 +137,10 @@ func _process(delta: float) -> void:
 	_display.stabilized = turret.stabilizer_enabled
 	_display.ammo = "%s %d" % [gun.ammo_name, gun.rounds] if gun else "-"
 	_display.gun_status = gun.status_text() if gun else ""
+	var smoke := turret.get_parent().get_node_or_null("SmokeLauncher") as SmokeLauncher
+	if smoke:
+		_display.smoke = "%s %d  %d m" % [smoke.mode_name(), smoke.salvos_left(), roundi(smoke.burst_range())]
+		_display.smoke_ready = smoke.is_ready_to_fire()
 	_display.azimuth_deg = -rad_to_deg(turret.turret_yaw)
 	_display.elevation_deg = rad_to_deg(turret.gun_pitch)
 	_display.fine_aim_active = _holding

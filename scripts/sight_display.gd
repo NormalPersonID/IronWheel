@@ -22,6 +22,9 @@ var stabilized := true
 var ammo := "APFSDS"
 ## Stan działa: GOTOWY / ŁADOWANIE / BRAK AMUNICJI.
 var gun_status := ""
+## Granaty dymne: tryb i liczba salw (pusty napis = brak wyrzutni).
+var smoke := ""
+var smoke_ready := true
 var azimuth_deg := 0.0
 var elevation_deg := 0.0
 var fine_aim_active := false
@@ -71,6 +74,8 @@ func _draw_bezel(screen: Rect2, s: float) -> void:
 		["DZIAŁO", "%+05.1f°" % elevation_deg, true],
 		["ODLEGŁOŚĆ", "----", false],
 	]
+	if not smoke.is_empty():
+		side.append(["DYM [G/V/B]", smoke, smoke_ready])
 	var side_width := minf(size.x - screen.end.x - 28 * s, 190 * s)
 	if side_width > 60 * s:
 		var side_size := Vector2(side_width, 70 * s)

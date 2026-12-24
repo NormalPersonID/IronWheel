@@ -11,12 +11,19 @@ extends MeshInstance3D
 ## razem z dymem (przesuwa się o całe komórki), więc dym nie dochodzi do jego ściany. Źródła dymu,
 ## które jeszcze działają (np. dymiąca lufa), zostają w obszarze. Gdy dym się rozwieje, obszar
 ## łagodnie znika. Kolejne strzały w pobliżu dodają dym do tego samego obszaru.
+## Zasłona dymna z granatów (`screen = true`) ma osobne obszary: większe (ok. 80 x 20 x 80 m, komórka 0,55 m),
+## dym trzyma się w nich kilka minut i zasłania także termowizję. Dym z działa trafia zawsze do zwykłych obszarów.
 ## Bez karty graficznej z RenderingDevice (np. testy bez okna) dymu nie ma, a `at()` zwraca null.
 ## Zasobami na karcie graficznej zajmuje się SmokeGpu (scripts/effects/smoke_gpu.gd).
 
 const RENDER_SHADER := preload("res://shaders/smoke/smoke_render.gdshader")
 ## Najwięcej obszarów naraz (najstarszy łagodnie znika, gdy trzeba nowego).
 const MAX_FIELDS := 4
+## Najwięcej obszarów zasłony dymnej naraz (osobno od zwykłych).
+const MAX_SCREEN_FIELDS := 3
+## Wielkość obszaru zasłony dymnej (m) i jego komórka.
+const SCREEN_SIZE := Vector3(80, 20, 80)
+const SCREEN_CELL := 0.55
 ## Odległość (m), na jaką działające źródło dymu musi zostać od ściany, gdy obszar płynie z wiatrem.
 const EMITTER_MARGIN := 6.0
 ## Jak długo (s) znika obszar, który nie jest już potrzebny.
@@ -45,11 +52,15 @@ var dust_fade := 0.05
 var soot_fade := 0.04
 ## Jak szybko stygnie bardzo gorący gaz (świecący ogień w chmurze gaśnie w ok. 0,1 s).
 var cooling := 14.0
+## Szerokość pasa przy ścianach obszaru (m), w którym dym zanika (nierówno, z szumem).
+var wall_fade := 4.0
 ## Prędkość opadania kurzu (m/s) i jak bardzo kurz ciągnie powietrze w dół.
 var dust_settling := 0.12
 var dust_weight := 0.3
 ## Ile sekund obszar czeka po zniknięciu źródeł dymu, zanim zacznie znikać.
 var idle_lifetime := 30.0
+## Obszar zasłony dymnej (granaty): dym zasłania termowizję i trzyma się dłużej.
+var screen := false
 
 static var _fields: Array = []
 static var _noise := {}
@@ -78,17 +89,27 @@ var _textures_bound := false
 
 ## Obszar dymu, który obejmuje `point`, albo nowy obszar o środku w `center` (poziomo) postawiony na ziemi.
 ## Zwraca null, gdy dymu nie da się symulować (brak RenderingDevice).
-static func at(world: Node, point: Vector3, center: Vector3, size := Vector3(33, 16, 33)) -> SmokeField:
+## `screen = true`: obszar zasłony dymnej z granatów (patrz opis klasy), `size` jest wtedy pomijany.
+static func at(world: Node, point: Vector3, center: Vector3, size := Vector3(33, 16, 33), screen := false) -> SmokeField:
 	if RenderingServer.get_rendering_device() == null or not world.is_inside_tree():
 		return null
 	_fields = _fields.filter(func(field) -> bool: return is_instance_valid(field) and not field.is_queued_for_deletion())
-	var active := _fields.filter(func(field) -> bool: return field._retire < 0.0)
+	var active := _fields.filter(func(field) -> bool: return field._retire < 0.0 and field.screen == screen)
 	for field in active:
 		if field.contains(point):
 			return field
-	if active.size() >= MAX_FIELDS:
+	# Zwykły dym (strzał, kurz) w zasłonie dymnej trafia do jej obszaru: dwa nachodzące na siebie obszary
+	# rysowałyby się jeden na drugim i dym z lufy prześwitywałby przez zasłonę.
+	if not screen:
+		for field in _fields:
+			if field._retire < 0.0 and field.screen and field.contains(point, 3.0):
+				return field
+	if active.size() >= (MAX_SCREEN_FIELDS if screen else MAX_FIELDS):
 		(active[0] as SmokeField)._start_retiring()
 	var field := SmokeField.new()
+	if screen:
+		field._make_screen()
+		size = SCREEN_SIZE
 	field._setup(world, center, size)
 	_fields.append(field)
 	return field
@@ -132,6 +153,22 @@ func add_emitter(settings: Dictionary) -> void:
 	_idle = 0.0
 
 
+## Ustawienia zasłony dymnej: dym z czerwonego fosforu rzednie wolno (zasłona trzyma się kilka minut),
+## a obszar czeka dłużej, zanim zniknie.
+func _make_screen() -> void:
+	screen = true
+	cell_size = SCREEN_CELL
+	pressure_iterations = 20
+	# Zasłonę podtrzymują dymiące kawałki fosforu na ziemi, więc dym, który odpłynął z wiatrem, może rzednąć.
+	smoke_fade = 0.03
+	mixing = 0.2
+	vorticity = 2.0
+	turbulence = 10.0
+	turbulence_scale = 0.3
+	wall_fade = 16.0
+	idle_lifetime = 120.0
+
+
 func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	name = "SmokeField"
 	# Wymiary siatki są wielokrotnością bloku zajętości (i grupy roboczej w pionie, też 4).
@@ -158,6 +195,13 @@ func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	_material.set_shader_parameter(&"domain_size", extent)
 	_material.set_shader_parameter(&"extinction", EXTINCTION)
 	_material.set_shader_parameter(&"occupancy_block", cell_size * SmokeGpu.OCCUPANCY_BLOCK)
+	_material.set_shader_parameter(&"thermal_block", 1.0 if screen else 0.0)
+	if screen:
+		# Większa komórka: dłuższy krok promienia wystarcza, a obszar jest większy.
+		_material.set_shader_parameter(&"step_length", 0.3)
+		_material.set_shader_parameter(&"wall_soft", 14.0)
+		_material.set_shader_parameter(&"detail_strength", 1.0)
+		_material.set_shader_parameter(&"smoke_albedo", Vector3(0.8, 0.79, 0.77))
 	material_override = _material
 	# Obszar stoi w świecie, nawet gdy dodano go jako dziecko ruchomego węzła (np. wieży).
 	top_level = true
@@ -287,7 +331,7 @@ func _pack_params(dt: float, emitter_count: int, box_count: int) -> PackedByteAr
 		sun_direction.x, sun_direction.y, sun_direction.z, _ground_y,
 		buoyancy, vorticity, smoke_fade, cooling,
 		dust_settling, 0.5, dust_fade, EXTINCTION,
-		soot_fade, _time, 4.0, 0.04,
+		soot_fade, _time, wall_fade, 0.04,
 		turbulence, turbulence_scale, _seed, dust_weight,
 		mixing, _noise_drift.x, _noise_drift.y, _noise_drift.z,
 	]).to_byte_array())

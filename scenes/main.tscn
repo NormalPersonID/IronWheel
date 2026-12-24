@@ -47,8 +47,8 @@ text = "0 km/h"
 [node name="Ammo" type="Label" parent="HUD" unique_id=1750739711]
 offset_left = 24.0
 offset_top = 70.0
-offset_right = 424.0
-offset_bottom = 110.0
+offset_right = 624.0
+offset_bottom = 140.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 24
@@ -67,7 +67,7 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 22
 text = "W/S: jazda    A/D: skręt    Spacja: hamulec    R: postaw wóz na koła    Strzałki: wieża i działo
-Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz    X: celownik (w nim kółko: zoom, N: termowizja)    F: strzał"
+Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz    X: celownik (w nim kółko: zoom, N: termowizja)    F: strzał    G: granaty dymne    V: tryb granatów (przód/tył)    B: zasięg granatów"
 
 [node name="GunnerSight" type="Control" parent="HUD" unique_id=1215944417 node_paths=PackedStringArray("turret", "chase_camera", "gun")]
 layout_mode = 3

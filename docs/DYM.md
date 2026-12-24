@@ -1,6 +1,6 @@
 # Dym objętościowy: jak go używać
 
-Cały dym i kurz w grze (strzał, trafienia, dymiąca lufa, w przyszłości granaty dymne) to jeden system: symulacja powietrza na karcie graficznej. Dym kłębi się, unosi, gdy jest ciepły, płynie z wiatrem i opływa wozy, a jadący wóz go rozgarnia. Każdy kłąb wychodzi trochę inaczej.
+Cały dym i kurz w grze (strzał, trafienia, dymiąca lufa, granaty dymne) to jeden system: symulacja powietrza na karcie graficznej. Dym kłębi się, unosi, gdy jest ciepły, płynie z wiatrem i opływa wozy, a jadący wóz go rozgarnia. Każdy kłąb wychodzi trochę inaczej.
 
 ## Dla użytkownika: dym w dowolnym miejscu (węzeł SmokeSource)
 
@@ -37,6 +37,7 @@ Wiatr ustawiasz w węźle **Wind** na mapie (`scenes/test_track.tscn`): **Speed 
   - `velocity`, `spread` (rozchodzenie na boki od osi), `push` (0–1, jak mocno źródło narzuca prędkość), `flat` (1 = rozchodzi się tylko poziomo),
   - `smoke`, `dust`, `soot`, `heat` (ile na sekundę),
   - `expand` (rozprężanie gazu, np. wybuch: bez tego ciśnienie wygasza ruch na boki), `jitter`, `seed` (losowa liczba: inny układ kłębów), `fade_out`, `follow` (źródło jedzie z węzłem).
+- **Zasłona dymna:** `SmokeField.at(świat, punkt, środek, Vector3.ZERO, true)` daje obszar zasłony (patrz niżej). Przykład: `SmokeGrenade.burst` w `scripts/weapon/smoke_grenade.gd`.
 - **Błysk w dymie:** `SmokeField.flash_all(pozycja, kolor, jasność, zasięg, czas)`. `WeaponEffects._flash_light` robi to sam przy każdym błysku światła.
 - **Ogień:** `WeaponEffects._flash(...)` z `shaders/effects/flash.gdshader`: kula ognia albo strumień, kształt z szumu, inny przy każdym wywołaniu.
 - Przykłady użycia są w `scripts/weapon/weapon_effects.gd` (`muzzle_blast`, `_armor_hit`, `_ground_hit`, `smoulder`).
@@ -55,9 +56,9 @@ Wiatr ustawiasz w węźle **Wind** na mapie (`scenes/test_track.tscn`): **Speed 
 - Obszar płynie z wiatrem o całe komórki, więc dym nie trafia na ścianę obszaru. Najwięcej 4 obszary naraz, najstarszy znika łagodnie. Obszar bez źródeł znika po 30 s.
 - Parametry fizyki są na górze `smoke_field.gd`: `buoyancy` (wypór), `vorticity` (kłębienie), `turbulence`, `mixing` (rozmywanie z powietrzem), zanikanie każdego kanału, `cooling`, `dust_settling`.
 - Wydajność: koszt zależy od liczby obszarów, nie od ilości dymu. Puste bloki 1,4 m promień przeskakuje. Jeśli będzie za wolno: większe `cell_size` albo mniej `pressure_iterations`.
+- Najwięcej 160 źródeł naraz w obszarze (`SmokeGpu.MAX_EMITTERS`), najstarsze wypadają pierwsze.
+- **Obszary zasłony dymnej** (granaty, etap 7) są osobne od zwykłych: 80 × 20 × 80 m, komórka 0,55 m, najwyżej 3 naraz (`MAX_SCREEN_FIELDS`). Zasłonę podtrzymują dymiące kawałki fosforu na ziemi; dym, który odpłynie, rzednie (`smoke_fade` 0,03). Obszar czeka 120 s po zgaśnięciu źródeł. Przy ścianach dym zanika nierówno w pasie 16 m (`wall_fade`, `wall_soft`). Zwykły dym (strzał, kurz) w zasięgu zasłony trafia do jej obszaru, żeby nie prześwitywał. W termowizji zasłania tak jak w dzień (`thermal_block` = 1 w materiale) i wygląda jak szara ściana. Zwykły dym (prochowy, kurz) jest w termowizji prawie przezroczysty.
 - Ograniczenia, o których trzeba pamiętać:
-  - W termowizji dym jest prawie przezroczysty (tak jest z dymem prochowym i kurzem). Dym zasłonowy z granatów musi zasłaniać też termowizję, więc będzie potrzebny osobny kanał albo ustawienie (etap 7).
-  - Obszar ma ok. 34 m. Szeroka zasłona dymna (np. 50 m) będzie potrzebowała większego obszaru albo kilku obszarów (etap 7).
   - Każda zmiana w RenderingDevice musi działać także przy renderowaniu w osobnym wątku (`--render-thread separate`), patrz [AGENTS.md](../AGENTS.md).
 
-Podgląd bez karty graficznej: `tools/capture/effects_capture.gd`, widoki `muzzle`, `flash`, `chase`, `drive`, `wind`, `orbit`, `impact`, `ground`, `sight`, `thermal`, `source` (opis w [AGENTS.md](../AGENTS.md), część „Testy”).
+Podgląd bez karty graficznej: `tools/capture/effects_capture.gd`, widoki `grenades`, `grenades_thermal`, `muzzle`, `flash`, `chase`, `drive`, `wind`, `orbit`, `impact`, `ground`, `sight`, `thermal`, `source` (opis w [AGENTS.md](../AGENTS.md), część „Testy”).

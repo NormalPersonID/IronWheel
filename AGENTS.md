@@ -1,6 +1,6 @@
 # IronWheel: instrukcja dla agentów AI
 
-Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (teraz: etap 7, granaty dymne pod G). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
+Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (teraz: etap 7, granaty dymne pod G, czeka na test użytkownika). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
 
 ## Projekt w skrócie
 
@@ -36,7 +36,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `project.godot` | ustawienia projektu, mapa klawiszy (akcje niżej) |
 | `models/Czolg_1.glb` | model wozu z Blendera (podmienia go użytkownik) |
 | `scenes/main.tscn` | scena gry: mapa, wóz, kamera, HUD |
-| `scenes/tank.tscn` | wóz: `Tank` (RigidBody3D) → `Model`, `HullCollision`, `TurretCollision`, `Paint`, `Turret` (etap 4), `MainGun` (etap 6) |
+| `scenes/tank.tscn` | wóz: `Tank` (RigidBody3D) → `Model`, `HullCollision`, `TurretCollision`, `Paint`, `Turret` (etap 4), `MainGun` (etap 6), `SmokeLauncher` (etap 7) |
 | `scenes/test_track.tscn` | mapa testowa (progi, kłody, kamienie, rampy, skocznia, podjazd 22°, zbocze 15°) |
 | `scripts/tank.gd` | fizyka jazdy: zawieszenie, opony, napęd, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem, obracana myszą |
@@ -47,6 +47,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scenes/target_vehicle.tscn`, `shaders/heat.gdshader` | cel z ciepłem widocznym w termowizji (etap 5) |
 | `scripts/weapon/main_gun.gd`, `projectile.gd`, `spent_casing.gd`, `weapon_effects.gd`, `shaders/tracer_trail.gdshader` | działo 75 mm: strzał, pocisk ze smugą, łuski, efekty (etap 6) |
 | `scripts/effects/smoke_field.gd`, `scripts/effects/smoke_gpu.gd`, `shaders/smoke/smoke_sim.glsl`, `shaders/smoke/smoke_render.gdshader` | dym objętościowy: obszar dymu, jego zasoby na karcie graficznej, symulacja gazu (shader obliczeniowy) i rysowanie promieniami (etap 6, opis w [docs/DYM.md](docs/DYM.md)) |
+| `scripts/weapon/smoke_launcher.gd`, `scripts/weapon/smoke_grenade.gd` | granaty dymne: wyrzutnie, tryby i salwy, lot i rozerwanie granatu, płonący fosfor (etap 7) |
 | `scripts/effects/smoke_source.gd` | węzeł `SmokeSource`: dym w dowolnym miejscu sceny, ustawiany w Inspectorze |
 | `shaders/effects/flash.gdshader` | błysk ognia (wylot lufy, trafienie) z kształtem z szumu, każdy inny (etap 6) |
 | `scripts/environment/wind.gd` | węzeł `Wind` na mapie: wiatr dla dymu i kurzu (globalny parametr shaderów `wind_velocity`) |
@@ -99,6 +100,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 - Wszystko, co dotyka RenderingDevice, robi `SmokeGpu` przez `RenderingServer.call_on_render_thread`. Godot może renderować w osobnym wątku (u użytkownika tak było i dawało tysiące błędów `uniform_set_create`), więc: nie wywołuj RenderingDevice z głównego wątku, materiał dostaje `Texture3DRD` dopiero po `SmokeGpu.ready`, a przed zwolnieniem tekstur materiał przestaje ich używać. Sprawdzaj zmiany także z `--render-thread separate`.
 - Programowy Vulkan (lavapipe) rysuje dym bardzo wolno (kilka sekund na klatkę przy kilku obszarach). Długie testy obciążeniowe z oknem rób krótkie (kilka strzałów) i z `timeout`.
 - Plik `.glsl` ma kilka wersji (`#[versions]`, w kodzie potrzebna linia `#VERSION_DEFINES`). Po zmianie `.glsl` uruchom import (`godot --headless --path . --import`), bo uruchomienie ze `--script` nie importuje plików na nowo.
+- Zasłona dymna z granatów ma osobne obszary `SmokeField` (`screen`, 80 × 20 × 80 m, komórka 0,55 m, najwyżej 3): zasłania termowizję (`thermal_block` w `smoke_render.gdshader`). Dym z działa w zasięgu zasłony trafia do jej obszaru (dwa nachodzące obszary rysują się jeden na drugim).
 - Wiatr pochodzi z węzła `Wind` na mapie. Mapa bez tego węzła jest bezwietrzna.
 - Własny ogień przy wylocie ma warstwę `Turret.OWN_VEHICLE_LAYER` (20), więc nie widać go w celowniku strzelającego.
 
@@ -107,6 +109,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 - kamera: `camera_reset` C,
 - wieża (od etapu 4): `turret_left` ←, `turret_right` →, `gun_up` ↑, `gun_down` ↓, `toggle_sight` X,
 - działo (od etapu 6): `fire` F,
+- granaty dymne (od etapu 7): `smoke_grenade` G (salwa), `smoke_mode` V (tryb PRZÓD/TYŁ), `smoke_range` B (zasięg 20/30/40/50 m),
 - celownik (od etapu 5): `toggle_thermal` N; kółko myszy w celowniku zmienia zoom (obsługa w `gunner_sight.gd`, nie w mapie klawiszy).
 
 ## Testy
@@ -123,6 +126,7 @@ Skrypt sam pobiera Godota 4.8 (do `../.ironwheel-cache`), importuje projekt i ur
 - `turret_test` (etap 4): szybkości, ogranicznik działa, stabilizacja, precyzyjne celowanie, celownik, przypięcie części.
 
 - `gun_test` (etap 6): prędkość wylotowa, balistyka, trafienie celu, odrzut, klapa i łuski, szybkostrzelność, pusty magazynek.
+- `grenade_test` (etap 7): liczba rur w każdej grupie wyrzutni, salwy w trybie PRZÓD (7, 7, 7, 5, 5, 5, 3, 3, 3, 1, 1, 1 granatów), przeładowanie 3 s, puste rury, odległość i wysokość rozerwania, tryb TYŁ (8 salw po 1 granacie, do tyłu).
 - `smoke_test` (etap 6): bez karty graficznej `SmokeSource` i efekty trafień działają bez błędów i nie tworzą obszarów dymu.
 
 Ważne ograniczenie: tryb bez okna (`--headless`) niczego nie rysuje i nie kompiluje shaderów. Do oglądania samego modelu służy `tools/model_preview.py` (potrzebuje `numpy` i `pillow`).
@@ -134,11 +138,13 @@ godot --path . --display-driver x11 --rendering-driver vulkan --fixed-fps 60 --r
       --script tools/capture/effects_capture.gd -- /tmp/muzzle.png muzzle
 ```
 
-- Widoki: `muzzle` (bok wozu), `flash` (klatki 1–9: sam ogień), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `orbit` (czas staje, kamera obiega dym), `source` (trzy węzły `SmokeSource`, bez strzału), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
+- **Użytkownik nie chce czekać na jedno polecenie po kilkanaście minut.** Zrzutów z dymem granatów rób jak najmniej (jeden na zmianę, mała rozdzielczość). `grenades` (5 s) trwa ok. 7 min przy 480x270 (`RES=480x270`), `grenades_front` (20 s) ok. 20 min. Zwykłe testy (`tools/run_tests.sh`) trwają ok. 1 min.
+- Widoki: `grenades` (salwa granatów dymnych z tyłu i z boku wozu, 8 s), `grenades_front` (z przodu, 20 s), `grenades_thermal` (celownik w termowizji, salwa granatów przed celem), `muzzle` (bok wozu), `flash` (klatki 1–9: sam ogień), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `orbit` (czas staje, kamera obiega dym), `source` (trzy węzły `SmokeSource`, bez strzału), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
 - Najpierw uruchom import (patrz wyżej), inaczej nowe shadery obliczeniowe mogą być nieaktualne.
 - Potrzebny jest serwer X (Xvfb, np. `DISPLAY=:99`) i sterownik Vulkan lavapipe z Mesy (`mesa-vulkan-drivers`, `VK_ICD_FILENAMES` wskazuje jego plik `lvp_icd.json`). Jeden zrzut trwa 2–5 minut.
 - Jeśli w piaskownicy nie ma roota: pobierz pakiety RPM/DEB (Xvfb, xkbcomp, mesa-vulkan-drivers i ich biblioteki), rozpakuj je do katalogu poza repo i ustaw `LD_LIBRARY_PATH`. Xvfb ma wpisaną na stałe ścieżkę do `xkbcomp`, więc trzeba mu podać `-xkbdir` i podmienić tę ścieżkę w pliku (albo zrobić dowiązanie w tym miejscu).
 - Pomocnicze skrypty piaskownicy trzymaj poza repo (np. `../.tools`). Do repo nie dodawaj zrzutów ani bibliotek.
+- W piaskownicy Kiro (Amazon Linux 2023) zadziałało: adresy pakietów z `dnf --setopt=logdir=/tmp --setopt=cachedir=/tmp/dnfcache repoquery -q --latest-limit 1 --location <pakiet>` (pakiety: `xorg-x11-server-Xvfb`, `mesa-vulkan-drivers`, `vulkan-loader`, `xkbcomp`, `xkeyboard-config`, `libXfont2`, `libXdmcp`, `libunwind`, `libglvnd`, `libglvnd-glx`, `libwayland-client`, `libxkbfile`, `libfontenc`, `libXcursor`, `libXinerama`), pobranie `curl`, rozpakowanie `rpm2cpio` i własnym czytnikiem cpio w Pythonie (nie ma programu `cpio`). W `lvp_icd.x86_64.json` trzeba wpisać pełną ścieżkę do `libvulkan_lvp.so`, a w pliku Xvfb podmienić `/usr/bin` na `/tmp/xkb` (z `xkbcomp` w tym katalogu). Każde polecenie działa w osobnej piaskownicy, więc Xvfb trzeba uruchamiać w tym samym poleceniu co Godota (procesy w tle giną po jego końcu).
 
 W piaskownicy katalog domowy bywa tylko do odczytu. Skrypt ustawia dlatego `XDG_*_HOME` na katalog cache, bo bez tego Godot nie ma gdzie zapisywać danych.
 
