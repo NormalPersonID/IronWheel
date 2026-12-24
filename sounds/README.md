@@ -15,7 +15,8 @@ zastępczego. Nic więcej nie trzeba ustawiać.
 | Plik | Pętla | Co to ma być | Długość |
 |---|---|---|---|
 | `silnik_jalowy` | tak | silnik diesla na wolnych obrotach (bez gazu) | 1–4 s |
-| `silnik_praca` | tak | ten sam silnik pod obciążeniem, średnie obroty (przy gazie) | 1–4 s |
+| `silnik_praca` | tak | ten sam silnik pod obciążeniem, średnie obroty (przy gazie). Bez tego pliku gra gra `silnik_jalowy` wyżej i głośniej | 1–4 s |
+| `silnik_start` | nie | odpalenie silnika przy starcie gry, pod koniec przechodzi płynnie w jałowy | 2–8 s |
 | `opony` | tak | szum dużych opon toczących się po ziemi lub asfalcie | 2–5 s |
 | `wieza` | tak | elektryczny lub hydrauliczny napęd obrotu wieży (buczenie, wycie) | 1–3 s |
 | `dzialo_naped` | tak | napęd podnoszenia działa (może być podobny do wieży, wyższy) | 1–3 s |
@@ -28,6 +29,8 @@ zastępczego. Nic więcej nie trzeba ustawiać.
 | `trafienie_ziemia` | nie | pocisk trafia w ziemię (głuche uderzenie, ziemia) | 0,5–2 s |
 | `granat_wystrzal` | nie | wystrzał granatu dymnego z wyrzutni (krótki „puk”) | 0,2–0,6 s |
 | `granat_wybuch` | nie | rozerwanie granatu dymnego w powietrzu (krótki huk) | 0,5–1,5 s |
+
+Pasują też nazwy z FL Studio: `SilnikJalowy`, `SilnikPraca`, `SilnikStartPlynne` (albo `SilnikStart`).
 
 ## Jak gra używa dźwięków
 
@@ -64,3 +67,10 @@ nazwę autora i link w pliku `sounds/AUTORZY.md`.
   wycięte z nagrania armii USA (DVIDS, domena publiczna):
   https://www.dvidshub.net/video/159904/mobile-gun-system-b-roll-orient-shield-12 (90,1 s, 142,2 s i 166,4 s).
   Echo jest w nagraniu, więc gra nie dodaje zastępczego echa, dopóki nie ma pliku `strzal_echo`.
+- Z freesound.org (podgląd HQ, wycięte, przycięte do pętli, znormalizowane):
+  `wieza` (lorefold 607311), `dzialo_naped` (qubodup 171657), `opony` (tim.kahn 848759, 30–37 s),
+  `zawieszenie` (F.M.Audio 616199), `zawieszenie_2` (klankbeeld 396940), `uderzenie` (Speedenza 167841),
+  `trafienie_pancerz` (Artninja 703595), `trafienie_pancerz_2` (OGsoundFX 423107),
+  `luska`…`luska_4` (GrayJoy 210102, obniżone, bo to małe łuski), `trafienie_ziemia`, `trafienie_ziemia_2`
+  (KVV_Audio 800710), `granat_wystrzal` (LeMudCrab 163458), `granat_wystrzal_2` (qubodup 162402),
+  `granat_wybuch` (klankbeeld 547086). Strona dźwięku: `https://freesound.org/s/<numer>/`.

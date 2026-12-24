@@ -19,8 +19,15 @@ const SPEED_OF_SOUND := 343.0
 
 ## Nazwy dźwięków: zapętlone (silnik, opony, napędy wieży) i jednorazowe.
 const LOOPS := ["silnik_jalowy", "silnik_praca", "opony", "wieza", "dzialo_naped"]
-const ONE_SHOTS := ["strzal", "strzal_echo", "zawieszenie", "uderzenie", "luska", "trafienie_pancerz",
+const ONE_SHOTS := ["silnik_start", "strzal", "strzal_echo", "zawieszenie", "uderzenie", "luska", "trafienie_pancerz",
 		"trafienie_ziemia", "granat_wystrzal", "granat_wybuch"]
+
+## Inne nazwy plików, które też pasują (np. nazwy nadane przez użytkownika w FL Studio).
+const ALIASES := {
+	"silnik_jalowy": ["SilnikJalowy"],
+	"silnik_praca": ["SilnikPraca"],
+	"silnik_start": ["SilnikStartPlynne", "SilnikStart"],
+}
 
 static var _cache := {}
 static var _inside := false
@@ -31,17 +38,21 @@ static func variants(sound_name: String) -> Array[AudioStream]:
 	if _cache.has(sound_name):
 		return _cache[sound_name]
 	var found: Array[AudioStream] = []
-	for i in range(1, 9):
-		var base := sound_name if i == 1 else "%s_%d" % [sound_name, i]
-		for extension in [".wav", ".ogg", ".mp3"]:
-			var path: String = FOLDER + base + extension
-			if ResourceLoader.exists(path):
-				var stream := load(path) as AudioStream
-				if stream:
-					if sound_name in LOOPS:
-						_set_loop(stream)
-					found.append(stream)
-					break
+	for file_name in [sound_name] + Array(ALIASES.get(sound_name, [])):
+		for i in range(1, 9):
+			var base: String = file_name if i == 1 else "%s_%d" % [file_name, i]
+			for extension in [".wav", ".ogg", ".mp3"]:
+				var path: String = FOLDER + base + extension
+				if ResourceLoader.exists(path):
+					var stream := load(path) as AudioStream
+					if stream:
+						if sound_name in LOOPS:
+							_set_loop(stream)
+						found.append(stream)
+						break
+	# Bez osobnego nagrania pracy silnika gra używa nagrania jałowego (wyżej i głośniej, patrz VehicleAudio).
+	if found.is_empty() and sound_name == "silnik_praca" and has_file("silnik_jalowy"):
+		found.append(variants("silnik_jalowy")[0])
 	if found.is_empty():
 		found.append(_placeholder(sound_name))
 	_cache[sound_name] = found
@@ -141,6 +152,8 @@ static func _placeholder(sound_name: String) -> AudioStreamWAV:
 			samples = _engine(1.0, 30.0, 0.15)
 		"silnik_praca":
 			samples = _engine(1.0, 30.0, 0.45)
+		"silnik_start":
+			samples = _engine(1.2, 30.0, 0.3)
 		"opony":
 			samples = _rumble(1.0)
 		"wieza":
