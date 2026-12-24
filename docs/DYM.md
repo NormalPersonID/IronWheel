@@ -53,7 +53,7 @@ Wiatr ustawiasz w węźle **Wind** na mapie (`scenes/test_track.tscn`): **Speed 
 | `scripts/effects/smoke_source.gd` | węzeł `SmokeSource` do stawiania w scenach |
 
 - Kanały dymu: `r` jasny dym, `g` kurz (opada), `b` sadza (ciemna, mocno zasłania), `a` ciepło (unosi, świeci powyżej ok. 1,2, w termowizji jasne).
-- Obszar płynie z wiatrem o całe komórki, więc dym nie trafia na ścianę obszaru. Najwięcej 4 obszary naraz, najstarszy znika łagodnie. Obszar bez źródeł znika po 30 s.
+- Obszar płynie z wiatrem o całe komórki, więc dym nie trafia na ścianę obszaru. Najwięcej 6 obszarów naraz; gdy trzeba nowego, łagodnie (5 s) znika ten, w którym najmniej się dzieje. Źródło z `follow`, które wyjedzie z obszaru, przechodzi do obszaru, w którym jest. Obszar bez źródeł znika po 30 s.
 - Parametry fizyki są na górze `smoke_field.gd`: `buoyancy` (wypór), `vorticity` (kłębienie), `turbulence`, `mixing` (rozmywanie z powietrzem), zanikanie każdego kanału, `cooling`, `dust_settling`.
 - Wydajność: koszt zależy od liczby obszarów, nie od ilości dymu. Puste bloki 1,4 m promień przeskakuje. Jeśli będzie za wolno: większe `cell_size` albo mniej `pressure_iterations`.
 - Najwięcej 160 źródeł naraz w obszarze (`SmokeGpu.MAX_EMITTERS`), najstarsze wypadają pierwsze.

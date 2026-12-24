@@ -18,7 +18,7 @@ extends MeshInstance3D
 
 const RENDER_SHADER := preload("res://shaders/smoke/smoke_render.gdshader")
 ## Najwięcej obszarów naraz (najstarszy łagodnie znika, gdy trzeba nowego).
-const MAX_FIELDS := 4
+const MAX_FIELDS := 6
 ## Najwięcej obszarów zasłony dymnej naraz (osobno od zwykłych).
 const MAX_SCREEN_FIELDS := 3
 ## Wielkość obszaru zasłony dymnej (m) i jego komórka.
@@ -27,7 +27,7 @@ const SCREEN_CELL := 0.55
 ## Odległość (m), na jaką działające źródło dymu musi zostać od ściany, gdy obszar płynie z wiatrem.
 const EMITTER_MARGIN := 6.0
 ## Jak długo (s) znika obszar, który nie jest już potrzebny.
-const RETIRE_TIME := 2.0
+const RETIRE_TIME := 5.0
 ## Wysokość siatki musi być wielokrotnością grupy roboczej shadera.
 const GROUP_HEIGHT := 4
 ## Gęstość optyczna dymu (na metr przy gęstości 1). Ta sama w symulacji cieni i w rysowaniu.
@@ -89,25 +89,31 @@ var _textures_bound := false
 
 ## Obszar dymu, który obejmuje `point`, albo nowy obszar o środku w `center` (poziomo) postawiony na ziemi.
 ## Zwraca null, gdy dymu nie da się symulować (brak RenderingDevice).
-## `screen = true`: obszar zasłony dymnej z granatów (patrz opis klasy), `size` jest wtedy pomijany.
-static func at(world: Node, point: Vector3, center: Vector3, size := Vector3(33, 16, 33), screen := false) -> SmokeField:
+## `for_screen = true`: obszar zasłony dymnej z granatów (patrz opis klasy), `size` jest wtedy pomijany.
+## Gdy obszarów jest już najwięcej, łagodnie znika ten, w którym najmniej się dzieje (bez źródeł dymu,
+## najdłużej bezczynny), a nie po prostu najstarszy, więc świeży dym nie znika nagle.
+static func at(world: Node, point: Vector3, center: Vector3, size := Vector3(33, 16, 33), for_screen := false) -> SmokeField:
 	if RenderingServer.get_rendering_device() == null or not world.is_inside_tree():
 		return null
-	_fields = _fields.filter(func(field) -> bool: return is_instance_valid(field) and not field.is_queued_for_deletion())
-	var active := _fields.filter(func(field) -> bool: return field._retire < 0.0 and field.screen == screen)
-	for field in active:
-		if field.contains(point):
-			return field
+	_fields = _fields.filter(func(other) -> bool: return is_instance_valid(other) and not other.is_queued_for_deletion())
+	var active := _fields.filter(func(other) -> bool: return other._retire < 0.0 and other.screen == for_screen)
+	for other in active:
+		if other.contains(point):
+			return other
 	# Zwykły dym (strzał, kurz) w zasłonie dymnej trafia do jej obszaru: dwa nachodzące na siebie obszary
 	# rysowałyby się jeden na drugim i dym z lufy prześwitywałby przez zasłonę.
-	if not screen:
-		for field in _fields:
-			if field._retire < 0.0 and field.screen and field.contains(point, 3.0):
-				return field
-	if active.size() >= (MAX_SCREEN_FIELDS if screen else MAX_FIELDS):
-		(active[0] as SmokeField)._start_retiring()
+	if not for_screen:
+		for other in _fields:
+			if other._retire < 0.0 and other.screen and other.contains(point, 3.0):
+				return other
+	if active.size() >= (MAX_SCREEN_FIELDS if for_screen else MAX_FIELDS):
+		var quietest: SmokeField = active[0]
+		for other: SmokeField in active:
+			if other._quietness() > quietest._quietness():
+				quietest = other
+		quietest._start_retiring()
 	var field := SmokeField.new()
-	if screen:
+	if for_screen:
 		field._make_screen()
 		size = SCREEN_SIZE
 	field._setup(world, center, size)
@@ -139,17 +145,33 @@ func contains(point: Vector3, margin := 7.0) -> bool:
 ## - jitter (losowe zawirowania, m/s), expand (rozprężanie gazu, 1/s), fade_out (źródło słabnie do końca),
 ## - seed (dowolna liczba): inny układ kłębów w tym źródle (podaj losową, żeby każdy strzał był inny),
 ## - delay (s): źródło zaczyna działać dopiero po tym czasie,
-## - follow (Node3D): źródło jedzie z węzłem (from/to w jego układzie).
+## - follow (Node3D): źródło jedzie z węzłem (from/to w jego układzie, `velocity` obraca się razem z nim).
+##   Gdy węzeł wyjedzie z obszaru (np. wóz jedzie z dymiącą lufą), źródło przechodzi do obszaru, w którym jest.
 func add_emitter(settings: Dictionary) -> void:
 	var emitter := settings.duplicate()
 	emitter.age = -float(settings.get("delay", 0.0))
 	if emitter.has("follow"):
 		var node: Node3D = emitter.follow
-		emitter.local_from = node.global_transform.affine_inverse() * (emitter.from as Vector3)
-		emitter.local_to = node.global_transform.affine_inverse() * (emitter.get("to", emitter.from) as Vector3)
+		var to_local := node.global_transform.affine_inverse()
+		emitter.local_from = to_local * (emitter.from as Vector3)
+		emitter.local_to = to_local * (emitter.get("to", emitter.from) as Vector3)
+		emitter.local_velocity = to_local.basis * (emitter.get("velocity", Vector3.ZERO) as Vector3)
+	_add_prepared(emitter)
+
+
+func _add_prepared(emitter: Dictionary) -> void:
 	_emitters.append(emitter)
+	# Za dużo źródeł: wypada to, któremu zostało najmniej czasu (jego dymu prawie już nie przybywa),
+	# a nie najstarsze (to mogłoby być np. dymiące długo miejsce trafienia).
 	while _emitters.size() > SmokeGpu.MAX_EMITTERS:
-		_emitters.pop_front()
+		var weakest := 0
+		var least := INF
+		for i in _emitters.size():
+			var left: float = float(_emitters[i].get("duration", 0.1)) - float(_emitters[i].age)
+			if left < least:
+				least = left
+				weakest = i
+		_emitters.remove_at(weakest)
 	_idle = 0.0
 
 
@@ -257,6 +279,13 @@ func _process(delta: float) -> void:
 	visible = true
 
 
+## Jak mało dzieje się w obszarze: bezczynny długo = dużo, z działającymi źródłami = mało (najmłodsze najmniej).
+func _quietness() -> float:
+	if _emitters.is_empty():
+		return 1000.0 + _idle
+	return _time - 100.0 * _emitters.size()
+
+
 ## Obszar przestaje przyjmować dym i łagodnie znika.
 func _start_retiring() -> void:
 	_retire = 0.0
@@ -351,18 +380,25 @@ func _pack_emitters(dt: float) -> PackedByteArray:
 			continue
 		var from: Vector3 = emitter.from
 		var to: Vector3 = emitter.get("to", from)
+		var velocity: Vector3 = emitter.get("velocity", Vector3.ZERO)
 		if emitter.has("follow"):
 			if not is_instance_valid(emitter.follow):
 				continue
 			var node: Node3D = emitter.follow
 			from = node.global_transform * (emitter.local_from as Vector3)
 			to = node.global_transform * (emitter.local_to as Vector3)
+			velocity = node.global_basis * (emitter.local_velocity as Vector3)
+			# Węzeł wyjechał z obszaru: źródło przechodzi do obszaru, w którym teraz jest.
+			if _retire < 0.0 and not contains(from, 2.0):
+				var next := SmokeField.at(get_parent(), from, from, Vector3(33, 16, 33), screen)
+				if next and next != self:
+					next._add_prepared(emitter)
+					continue
 		# Krótkie źródła działają przynajmniej przez jeden krok, a dym nie zależy od liczby klatek.
 		var share := minf(dt, duration - emitter.age) / dt
 		var strength: float = share * (1.0 - emitter.age / duration if emitter.get("fade_out", false) else 1.0)
 		emitter.age += dt
 		alive.append(emitter)
-		var velocity: Vector3 = emitter.get("velocity", Vector3.ZERO)
 		data.append_array([from.x, from.y, from.z, emitter.get("radius", 1.0)])
 		data.append_array([to.x, to.y, to.z, emitter.get("push", 0.0) * share])
 		data.append_array([velocity.x, velocity.y, velocity.z, emitter.get("spread", 0.0)])

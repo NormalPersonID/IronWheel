@@ -10,7 +10,8 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 | 4. Wieża, celownik, stabilizacja | scalony | `etap-4-wieza` | #5 |
 | 5. Ekran celownika, termowizja, zoom, cele | scalony | `etap-5-celownik` | #7 |
 | 6. Strzelanie APFSDS 75 mm, efekty, dym objętościowy | scalony | `etap-6-strzelanie` | #8 |
-| 7. Granaty dymne (G) | **czeka na test użytkownika** | `etap-7-granaty-dymne` | #9 |
+| 7. Granaty dymne (G) | scalony | `etap-7-granaty-dymne` | #9 |
+| Poprawka: dym zawsze widoczny, dym z lufy i łusek jedzie z wozem, ostrzeżenia | **czeka na test użytkownika** | `poprawka-dym-widocznosc` | #10 |
 
 ---
 
@@ -169,7 +170,7 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 
 ---
 
-## Etap 7: granaty dymne pod klawiszem G (PR #9, w toku)
+## Etap 7: granaty dymne pod klawiszem G (PR #9)
 
 **Wymagania użytkownika:**
 - G strzela granatami dymnymi, ten sam dym objętościowy co przy strzale, realistyczny wybuch.
@@ -218,6 +219,15 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 Źródła o prawdziwych granatach: [M243 smoke grenade launcher (Wikipedia)](https://en.wikipedia.org/wiki/M243_smoke_grenade_launcher): L8 daje chmurę od ziemi do ok. 7 m, 20–50 m od wozu, w 2–6 s. [Army Guide, L8](https://www.army-guide.com/eng/product3823.html): płonące kawałki fosforu spadają na ziemię i dalej dymią. [Army Guide](https://army-guide.com/eng/product3836.html): zasłona trzyma się ok. 3 minut.
 
 **Na później:** dźwięk, uzupełnianie granatów.
+
+---
+
+## Poprawka: dym zawsze widoczny (PR #10)
+
+Użytkownik potwierdził etap 7 („jest super, zostawmy tak na razie”) i zgłosił:
+1. **Przy dużej ilości dymu część dymu znika.** Przyczyny: najwyżej 4 obszary dymu (piąty usuwał najstarszy, nawet z gęstym dymem) i przy nadmiarze źródeł wypadało najstarsze źródło (np. długo dymiące miejsce trafienia). Teraz: 6 zwykłych obszarów, a gdy trzeba nowego, łagodnie (5 s) znika ten, w którym najmniej się dzieje (bez źródeł, najdłużej bezczynny). Przy nadmiarze źródeł wypada to, któremu zostało najmniej czasu. Test w `smoke_test`.
+2. **Kłąb z lufy (0,25–0,6 s po strzale) i dym z komory łusek zostawały w miejscu strzału**, gdy wóz jechał albo wieża się obracała. Teraz jadą z lufą i z wieżą (`follow`), a ich prędkość obraca się razem z lufą. Źródło, które wyjedzie ze swojego obszaru (np. dymiąca lufa podczas jazdy), przechodzi do obszaru, w którym jest, więc dym nie urywa się na granicy.
+3. **Ostrzeżenia w konsoli Godota:** dzielenie całkowite w `smoke_gpu.gd` (zamierzone, oznaczone), parametr `screen` w `SmokeField.at` przesłaniał pole klasy (teraz `for_screen`), zmienna `field` w funkcjach `filter` miała tę samą nazwę co zmienna niżej (teraz `other`).
 
 ---
 

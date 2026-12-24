@@ -121,6 +121,8 @@ func _build_sets(rd: RenderingDevice) -> void:
 
 
 func _occupancy_cells() -> Vector3i:
+	# Dzielenie całkowite jest tu zamierzone (zaokrąglenie w górę do pełnych bloków).
+	@warning_ignore("integer_division")
 	return (_cells + Vector3i.ONE * (OCCUPANCY_BLOCK - 1)) / OCCUPANCY_BLOCK
 
 
