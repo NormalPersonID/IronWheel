@@ -38,11 +38,28 @@ func _run() -> void:
 	var fields := main.find_children("SmokeField*", "", true, false).size()
 	print("== Bez karty graficznej: obszarów dymu %d (powinno być 0)" % fields)
 	_check(fields == 0, "bez karty graficznej powstał obszar dymu")
+	_test_emitter_overflow()
 	print("")
 	print("RESULT: ", "PASS" if failures.is_empty() else "FAIL (%d)" % failures.size())
 	for failure in failures:
 		print("  FAIL: ", failure)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+## Gdy źródeł jest za dużo, wypadają te, którym zostało najmniej czasu, a długie (np. dymiące
+## miejsce trafienia) zostają, nawet jeśli są najstarsze.
+func _test_emitter_overflow() -> void:
+	var field := SmokeField.new()
+	field.add_emitter({from = Vector3.ZERO, duration = 60.0, smoke = 1.0, seed = -1.0})
+	for i in SmokeGpu.MAX_EMITTERS + 20:
+		field.add_emitter({from = Vector3.ZERO, duration = 0.1, smoke = 1.0})
+	var emitters: Array = field._emitters
+	var long_kept := emitters.any(func(emitter: Dictionary) -> bool: return emitter.get("seed", 0.0) == -1.0)
+	print("== Za dużo źródeł: zostało %d (najwięcej %d), długie źródło zostało: %s" % [emitters.size(),
+			SmokeGpu.MAX_EMITTERS, long_kept])
+	_check(emitters.size() == SmokeGpu.MAX_EMITTERS, "za dużo źródeł w obszarze")
+	_check(long_kept, "przy nadmiarze źródeł wypadło długie źródło zamiast krótkiego")
+	field.free()
 
 
 func _check(condition: bool, message: String) -> void:

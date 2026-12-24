@@ -81,12 +81,16 @@ static func muzzle_blast(world: Node, muzzle: Vector3, direction: Vector3, groun
 				velocity = radial * randf_range(5.0, 10.0) + direction * 4.0, push = 0.7,
 				smoke = randf_range(5.0, 10.0) * charge, heat = 10.0, jitter = 5.0, seed = randf() * 100.0,
 			})
-	# ...i chwilę później kłąb z lufy, gdy gaz z przewodu lufy uchodzi za pociskiem.
-	field.add_emitter({
+	# ...i chwilę później kłąb z lufy, gdy gaz z przewodu lufy uchodzi za pociskiem. Wychodzi z lufy
+	# tam, gdzie lufa jest w tej chwili (wóz mógł odjechać, a wieża się obrócić).
+	var puff := {
 		delay = randf_range(0.25, 0.6), from = muzzle, to = muzzle + direction * 1.5, radius = 0.6,
 		duration = randf_range(0.3, 0.6), fade_out = true, velocity = direction * randf_range(4.0, 9.0), push = 0.5,
 		smoke = randf_range(5.0, 9.0), heat = 6.0, jitter = 3.0, seed = randf() * 100.0,
-	})
+	}
+	if barrel:
+		puff.follow = barrel
+	field.add_emitter(puff)
 	# Fala podmuchu uderza w ziemię przed wozem i rozdmuchuje kurz na boki tuż nad ziemią: kurz zaczyna
 	# się nisko, rozpełza się i dopiero potem unosi (im niżej lufa, tym więcej kurzu).
 	if ground is Dictionary and not ground.is_empty():
@@ -185,14 +189,17 @@ static func smoulder(node: Node3D, seconds: float, strength: float) -> void:
 	})
 
 
-## Dym z komory łusek przy wyrzucie łuski.
-static func casing_puff(world: Node, at: Vector3, up: Vector3) -> void:
+## Dym z komory łusek przy wyrzucie łuski. `follow`: część wieży z komorą (dym jedzie z wozem).
+static func casing_puff(world: Node, at: Vector3, up: Vector3, follow: Node3D = null) -> void:
 	var field := SmokeField.at(world, at, at)
 	if field == null:
 		return
-	field.add_emitter({
+	var puff := {
 		from = at, radius = 0.5, duration = 0.3, velocity = up * 3.0, push = 0.6, smoke = 5.0, heat = 3.0,
-	})
+	}
+	if follow:
+		puff.follow = follow
+	field.add_emitter(puff)
 
 
 ## Odpadające części sabotu: trzy płatki odlatują na boki tuż za wylotem lufy.

@@ -56,9 +56,9 @@ func _test_ranges() -> void:
 				+ launcher._groups["wieza_prawa"].slice(0, 1)
 		var before := _grenades()
 		for tube in tubes:
-			var visible: bool = tube.node.visible
+			var was_visible: bool = tube.node.visible
 			launcher._launch(main, tank, tube, tank.global_position, launcher._ground_below(tank), 0.0)
-			tube.node.visible = visible
+			tube.node.visible = was_visible
 		await _wait(4.0)
 		for item in _grenades().filter(func(grenade) -> bool: return not before.has(grenade)):
 			var grenade := item as SmokeGrenade
