@@ -57,3 +57,10 @@ nazwę autora i link w pliku `sounds/AUTORZY.md`.
    format **16-bit**, **44 100 Hz**. Kliknij **Start**.
 5. Przenieś plik do folderu `sounds` w projekcie (ten sam folder co ten plik) i wyślij go przez
    GitHub Desktop.
+
+## Skąd są obecne pliki
+
+- `strzal.wav`, `strzal_2.wav`, `strzal_3.wav`: trzy strzały armaty 105 mm wozu Stryker MGS (kołowy 8x8),
+  wycięte z nagrania armii USA (DVIDS, domena publiczna):
+  https://www.dvidshub.net/video/159904/mobile-gun-system-b-roll-orient-shield-12 (90,1 s, 142,2 s i 166,4 s).
+  Echo jest w nagraniu, więc gra nie dodaje zastępczego echa, dopóki nie ma pliku `strzal_echo`.
