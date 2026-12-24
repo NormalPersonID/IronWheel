@@ -8,13 +8,16 @@ extends SceneTree
 ## chase (zza wozu, jak kamera w grze), drive (strzał do przodu, potem wóz wjeżdża w dym),
 ## wind (z daleka przez 15 s: dym płynie z wiatrem i unosi się), flash (bok wozu, klatki 1-9: sam ogień),
 ## orbit (1 s po strzale czas staje, a kamera obiega dym: wygląd nie może zależeć od strony),
-## source (bez strzału: trzy węzły SmokeSource, jasny dym, kurz i czarny dym, przez 5 s).
+## source (bez strzału: trzy węzły SmokeSource, jasny dym, kurz i czarny dym, przez 5 s),
+## grenades (salwa granatów dymnych w trybie PRZÓD, widok z tyłu i z boku wozu, przez 8 s),
+## grenades_thermal (celownik w termowizji na cel 200 m, salwa granatów: zasłona ma zasłonić cel).
 
 const FRAMES := [2, 5, 12, 30, 90, 240]
 const DRIVE_FRAMES := [10, 50, 90, 130, 180, 240]
 const WIND_FRAMES := [5, 60, 180, 360, 600, 900]
 const FLASH_FRAMES := [1, 2, 3, 4, 6, 9]
 const SOURCE_FRAMES := [20, 60, 120, 180, 240, 300]
+const GRENADE_FRAMES := [20, 70, 110, 160, 280, 480]
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -66,12 +69,17 @@ func _initialize() -> void:
 			camera.global_position = muzzle + Vector3(-17, 1.0, 3)
 			camera.look_at(muzzle + Vector3(0, 0, 7))
 	camera.current = true
-	if view == "sight" or view == "thermal":
+	if view == "grenades":
+		camera.fov = 65
+		camera.global_position = tank.global_position - tank.global_basis.z * 22.0 + tank.global_basis.x * 14.0 \
+				+ Vector3.UP * 9.0
+		camera.look_at(tank.global_position + tank.global_basis.z * 22.0 + Vector3.UP * 4.0)
+	if view == "sight" or view == "thermal" or view == "grenades_thermal":
 		var sight = main.get_node("HUD/GunnerSight")
 		main.get_node("HUD").visible = true
 		sight._zoom_index = 2
 		sight._set_active(true)
-		if view == "thermal":
+		if view == "thermal" or view == "grenades_thermal":
 			sight._thermal = true
 			sight._thermal_target = true
 			sight._apply_thermal()
@@ -80,7 +88,10 @@ func _initialize() -> void:
 	if view == "source":
 		await _sources(main, tank, camera, out)
 		return
-	gun.fire()
+	if view.begins_with("grenades"):
+		tank.get_node("SmokeLauncher").fire()
+	else:
+		gun.fire()
 	if view == "orbit":
 		await _orbit(gun.get_muzzle_position() + tank.global_basis.z * 6.0 + Vector3.UP * 1.0, camera, out)
 		return
@@ -92,6 +103,8 @@ func _initialize() -> void:
 			frames = WIND_FRAMES
 		"flash":
 			frames = FLASH_FRAMES
+		"grenades", "grenades_thermal":
+			frames = GRENADE_FRAMES
 	var frame := 0
 	var shots: Array[Image] = []
 	while shots.size() < frames.size():

@@ -50,22 +50,38 @@ func _run() -> void:
 	Input.action_release("turret_left")
 	await _wait(0.3)
 	var yaw := rad_to_deg(turret.turret_yaw)
-	print("== Strzałka w lewo przez 2 s: wieża obrócona o %.1f° (32°/s)" % yaw)
-	_check(yaw > 58.0 and yaw < 68.0, "obrót wieży strzałkami %.1f°" % yaw)
+	# Szybkości i kąty bierzemy z Inspectora (użytkownik je zmienia), a nie wpisujemy na stałe.
+	var speed := turret.traverse_speed_deg
+	var top := turret.max_elevation_deg
+	print("== Strzałka w lewo przez 2 s: wieża obrócona o %.1f° (%.0f°/s)" % [yaw, speed])
+	_check(yaw > speed * 1.8 and yaw < speed * 2.15, "obrót wieży strzałkami %.1f°" % yaw)
 
 	Input.action_press("gun_up")
 	await _wait(1.0)
 	Input.action_release("gun_up")
 	await _wait(0.2)
-	print("== Strzałka w górę przez 1 s: działo %.1f° (ogranicznik +12°)" % rad_to_deg(turret.gun_pitch))
-	_check(absf(rad_to_deg(turret.gun_pitch) - 12.0) < 0.2, "ogranicznik podniesienia działa")
+	print("== Strzałka w górę przez 1 s: działo %.1f° (ogranicznik %+.1f°)" % [rad_to_deg(turret.gun_pitch), top])
+	_check(absf(rad_to_deg(turret.gun_pitch) - top) < 0.2, "ogranicznik podniesienia działa")
 	Input.action_press("gun_down")
 	await _wait(0.2)
 	Input.action_release("gun_down")
 	await _wait(0.3)
 	var pitch_after := rad_to_deg(turret.gun_pitch)
-	print("   po 0,2 s w dół: %.1f° (oczekiwane ok. %.1f°)" % [pitch_after, 12.0 - 51.0 * 0.2])
-	_check(pitch_after < 4.0 and pitch_after > -1.0, "opuszczanie działa nie działa z ogranicznika")
+	var expected := top - turret.elevation_speed_deg * 0.2
+	print("   po 0,2 s w dół: %.1f° (oczekiwane ok. %.1f°)" % [pitch_after, expected])
+	_check(absf(pitch_after - expected) < 2.5, "opuszczanie działa nie działa z ogranicznika")
+
+	Input.action_press("gun_down")
+	await _wait(1.5)
+	Input.action_release("gun_down")
+	await _wait(0.2)
+	print("== Strzałka w dół przez 1,5 s: działo %.1f° (ogranicznik %+.1f°)" % [rad_to_deg(turret.gun_pitch),
+			turret.max_depression_deg])
+	_check(absf(rad_to_deg(turret.gun_pitch) - turret.max_depression_deg) < 0.2, "ogranicznik opuszczenia działa")
+	Input.action_press("gun_up")
+	await _wait(-turret.max_depression_deg / turret.elevation_speed_deg + 0.2)
+	Input.action_release("gun_up")
+	await _wait(0.3)
 
 	var aim := turret.get_gun_direction()
 	Input.action_press("turn_right")
