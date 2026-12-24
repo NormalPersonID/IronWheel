@@ -134,6 +134,9 @@ func fire() -> int:
 		var tube: Dictionary = tubes.pop_front()
 		_launch(world, body, tube, screen_center, ground_y, count * salvo_spread_time)
 		count += 1
+	# Nagranie całej salwy (kilka wystrzałów naraz) gra raz; bez niego każdy granat ma swój wystrzał.
+	if count > 0 and SoundLibrary.has_file("granat_salwa"):
+		SoundLibrary.play_at(world, "granat_salwa", body.global_position + Vector3.UP * 2.0, 2.0)
 	salvo_fired.emit(count)
 	return count
 

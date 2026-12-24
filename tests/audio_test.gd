@@ -39,7 +39,7 @@ func _run() -> void:
 	await _wait(5.0)
 	Input.action_release("drive_forward")
 	print("== Po 5 s gazu (%.0f km/h): silnik %.2f" % [tank.speed_kmh, audio.engine_pitch])
-	_check(audio.engine_pitch > idle_pitch + 0.3, "silnik nie brzmi wyżej przy jeździe")
+	_check(audio.engine_pitch > idle_pitch + 0.15, "silnik nie brzmi wyżej przy jeździe")
 	Input.action_press("brake")
 	await _wait(4.0)
 	Input.action_release("brake")

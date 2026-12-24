@@ -17,11 +17,11 @@ extends Node3D
 @export_group("Silnik")
 ## Wysokość dźwięku silnika na postoju i przy prędkości maksymalnej (1 = jak w pliku).
 @export var engine_pitch_idle := 1.0
-@export var engine_pitch_max := 1.85
+@export var engine_pitch_max := 1.5
 ## O ile wyżej gra nagranie pracy silnika (gdy praca to to samo nagranie co jałowy, brzmi jak wyższe obroty).
-@export var load_pitch_boost := 1.12
-## Czy przy starcie gry silnik się odpala (dźwięk `silnik_start`, potem płynnie przechodzi w jałowy).
-@export var play_engine_start := true
+@export var load_pitch_boost := 1.04
+## Jak szybko obroty silnika nadążają za prędkością (1/s). Mniej = płynniej.
+@export var engine_response := 2.5
 ## Przy jakich prędkościach (km/h) zmienia się bieg (obroty na chwilę spadają).
 @export var gear_shifts_kmh: Array[float] = [18.0, 35.0, 55.0, 75.0]
 @export var engine_volume_db := -2.0
@@ -35,7 +35,7 @@ extends Node3D
 
 @export_group("Wieża")
 ## Głośność napędów wieży i działa przy pełnej prędkości obrotu.
-@export var turret_volume_db := -8.0
+@export var turret_volume_db := -3.0
 
 var _idle: AudioStreamPlayer3D
 var _load: AudioStreamPlayer3D
@@ -53,9 +53,6 @@ var _last_pitch := 0.0
 var _load_level := 0.0
 var _gear_dip := 0.0
 var _last_gear := 0
-## Odpalanie silnika: ile sekund trwa dźwięk startu i ile już minęło (-1 = silnik już chodzi).
-var _start_length := 0.0
-var _start_elapsed := -1.0
 ## Ostatnie wartości (do testów): wysokość silnika, głośność napędu wieży, liczba stuknięć i uderzeń.
 var engine_pitch := 1.0
 var traverse_level := 0.0
@@ -71,20 +68,6 @@ func _ready() -> void:
 	_tires = _loop("opony", -80.0)
 	_traverse = _loop("wieza", -80.0)
 	_elevation = _loop("dzialo_naped", -80.0)
-	if play_engine_start and SoundLibrary.has_file("silnik_start"):
-		# Dźwięk startu jest dzieckiem tego węzła, więc jedzie z wozem.
-		var start := AudioStreamPlayer3D.new()
-		start.name = "silnik_start"
-		start.stream = SoundLibrary.pick("silnik_start")
-		start.bus = SoundLibrary.BUS
-		start.volume_db = engine_volume_db
-		start.unit_size = 10.0
-		start.max_distance = 600.0
-		start.autoplay = true
-		add_child(start)
-		start.finished.connect(start.queue_free)
-		_start_length = start.stream.get_length()
-		_start_elapsed = 0.0
 	if tank:
 		_last_velocity = tank.linear_velocity
 	if turret:
@@ -125,28 +108,22 @@ func _update_engine(delta: float) -> void:
 		if speed > shift:
 			gear += 1
 	if gear != _last_gear:
-		_gear_dip = 0.18 if gear > _last_gear else -0.1
+		_gear_dip = 0.07 if gear > _last_gear else -0.04
 		_last_gear = gear
 	_gear_dip = lerpf(_gear_dip, 0.0, 1.0 - exp(-3.0 * delta))
 	var low := 0.0 if gear == 0 else gear_shifts_kmh[gear - 1]
 	var high := tank.max_speed_forward_kmh if gear >= gear_shifts_kmh.size() else gear_shifts_kmh[gear]
 	var in_gear := clampf((speed - low) / maxf(high - low, 1.0), 0.0, 1.0)
-	var rpm := clampf(0.15 + 0.6 * in_gear + 0.25 * float(gear) / maxf(gear_shifts_kmh.size(), 1.0) \
-			+ 0.15 * _load_level - _gear_dip, 0.0, 1.2)
-	engine_pitch = lerpf(engine_pitch_idle, engine_pitch_max, rpm)
+	var rpm := clampf(0.1 + 0.45 * in_gear + 0.35 * float(gear) / maxf(gear_shifts_kmh.size(), 1.0) \
+			+ 0.1 * _load_level - _gear_dip, 0.0, 1.0)
+	# Obroty zmieniają się płynnie (silnik ma bezwładność), bez skoków przy zmianie biegu.
+	engine_pitch = lerpf(engine_pitch, lerpf(engine_pitch_idle, engine_pitch_max, rpm), 1.0 - exp(-engine_response * delta))
 	_idle.pitch_scale = engine_pitch
 	_load.pitch_scale = engine_pitch * load_pitch_boost
-	# Podczas odpalania pętle silnika są wyciszone i wchodzą płynnie w ostatniej sekundzie startu.
-	var running := 1.0
-	if _start_elapsed >= 0.0:
-		_start_elapsed += delta
-		running = clampf((_start_elapsed - (_start_length - 1.0)) / 1.0, 0.0, 1.0)
-		if _start_elapsed >= _start_length:
-			_start_elapsed = -1.0
-	_idle.volume_db = engine_volume_db + linear_to_db(maxf((1.0 - _load_level * 0.8) * running, 0.0001))
-	_load.volume_db = engine_volume_db + linear_to_db(maxf(_load_level * running, 0.0001)) + 2.0
+	_idle.volume_db = engine_volume_db + linear_to_db(maxf(1.0 - _load_level * 0.6, 0.0001))
+	_load.volume_db = engine_volume_db + linear_to_db(maxf(_load_level, 0.0001)) + 1.0
 	var roll := clampf(speed / 60.0, 0.0, 1.0)
-	_tires.volume_db = linear_to_db(maxf(roll * _grounded_share(), 0.0001)) - 6.0
+	_tires.volume_db = linear_to_db(maxf(roll * _grounded_share(), 0.0001)) - 3.0
 	_tires.pitch_scale = 0.7 + 0.6 * roll
 
 

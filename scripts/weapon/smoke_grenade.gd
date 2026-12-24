@@ -124,7 +124,8 @@ func _place_mesh(ahead: float) -> void:
 func _launch_effects() -> void:
 	var world := get_parent()
 	var direction := _velocity.normalized()
-	SoundLibrary.play_at(world, "granat_wystrzal", _position, -2.0)
+	if not SoundLibrary.has_file("granat_salwa"):
+		SoundLibrary.play_at(world, "granat_wystrzal", _position, -2.0)
 	WeaponEffects._flash(world, _position, direction, 0, Vector2.ONE * randf_range(0.35, 0.55), {
 		life = 0.03, tongues = 10.0, raggedness = 1.0,
 	})
