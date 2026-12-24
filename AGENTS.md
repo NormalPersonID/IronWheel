@@ -109,7 +109,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 - kamera: `camera_reset` C,
 - wieża (od etapu 4): `turret_left` ←, `turret_right` →, `gun_up` ↑, `gun_down` ↓, `toggle_sight` X,
 - działo (od etapu 6): `fire` F,
-- granaty dymne (od etapu 7): `smoke_grenade` G (salwa), `smoke_mode` V (tryb PRZÓD/TYŁ),
+- granaty dymne (od etapu 7): `smoke_grenade` G (salwa), `smoke_mode` V (tryb PRZÓD/TYŁ), `smoke_range` B (zasięg 20/30/40/50 m),
 - celownik (od etapu 5): `toggle_thermal` N; kółko myszy w celowniku zmienia zoom (obsługa w `gunner_sight.gd`, nie w mapie klawiszy).
 
 ## Testy
@@ -138,7 +138,8 @@ godot --path . --display-driver x11 --rendering-driver vulkan --fixed-fps 60 --r
       --script tools/capture/effects_capture.gd -- /tmp/muzzle.png muzzle
 ```
 
-- Widoki: `grenades` (salwa granatów dymnych z tyłu i z boku wozu, 8 s; zrzut trwa ok. 10 min), `grenades_thermal` (celownik w termowizji, salwa granatów przed celem), `muzzle` (bok wozu), `flash` (klatki 1–9: sam ogień), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `orbit` (czas staje, kamera obiega dym), `source` (trzy węzły `SmokeSource`, bez strzału), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
+- **Użytkownik nie chce czekać na jedno polecenie po kilkanaście minut.** Zrzutów z dymem granatów rób jak najmniej (jeden na zmianę, mała rozdzielczość). `grenades` (8 s) trwa ok. 10 min, `grenades_front` (20 s) ok. 20 min nawet przy 480x270. Zwykłe testy (`tools/run_tests.sh`) trwają ok. 1 min.
+- Widoki: `grenades` (salwa granatów dymnych z tyłu i z boku wozu, 8 s), `grenades_front` (z przodu, 20 s), `grenades_thermal` (celownik w termowizji, salwa granatów przed celem), `muzzle` (bok wozu), `flash` (klatki 1–9: sam ogień), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `orbit` (czas staje, kamera obiega dym), `source` (trzy węzły `SmokeSource`, bez strzału), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
 - Najpierw uruchom import (patrz wyżej), inaczej nowe shadery obliczeniowe mogą być nieaktualne.
 - Potrzebny jest serwer X (Xvfb, np. `DISPLAY=:99`) i sterownik Vulkan lavapipe z Mesy (`mesa-vulkan-drivers`, `VK_ICD_FILENAMES` wskazuje jego plik `lvp_icd.json`). Jeden zrzut trwa 2–5 minut.
 - Jeśli w piaskownicy nie ma roota: pobierz pakiety RPM/DEB (Xvfb, xkbcomp, mesa-vulkan-drivers i ich biblioteki), rozpakuj je do katalogu poza repo i ustaw `LD_LIBRARY_PATH`. Xvfb ma wpisaną na stałe ścieżkę do `xkbcomp`, więc trzeba mu podać `-xkbdir` i podmienić tę ścieżkę w pliku (albo zrobić dowiązanie w tym miejscu).

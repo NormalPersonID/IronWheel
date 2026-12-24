@@ -10,6 +10,7 @@ extends SceneTree
 ## orbit (1 s po strzale czas staje, a kamera obiega dym: wygląd nie może zależeć od strony),
 ## source (bez strzału: trzy węzły SmokeSource, jasny dym, kurz i czarny dym, przez 5 s),
 ## grenades (salwa granatów dymnych w trybie PRZÓD, widok z tyłu i z boku wozu, przez 8 s),
+## grenades_front (salwa, widok z przodu jak od wroga, 70 m przed wozem, przez 20 s: czy zasłona zakrywa wóz),
 ## grenades_thermal (celownik w termowizji na cel 200 m, salwa granatów: zasłona ma zasłonić cel).
 
 const FRAMES := [2, 5, 12, 30, 90, 240]
@@ -18,6 +19,7 @@ const WIND_FRAMES := [5, 60, 180, 360, 600, 900]
 const FLASH_FRAMES := [1, 2, 3, 4, 6, 9]
 const SOURCE_FRAMES := [20, 60, 120, 180, 240, 300]
 const GRENADE_FRAMES := [20, 70, 110, 160, 280, 480]
+const GRENADE_FRONT_FRAMES := [30, 150, 300, 600, 900, 1200]
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -74,6 +76,11 @@ func _initialize() -> void:
 		camera.global_position = tank.global_position - tank.global_basis.z * 22.0 + tank.global_basis.x * 14.0 \
 				+ Vector3.UP * 9.0
 		camera.look_at(tank.global_position + tank.global_basis.z * 22.0 + Vector3.UP * 4.0)
+	if view == "grenades_front":
+		camera.fov = 50
+		camera.global_position = tank.global_position + tank.global_basis.z * 70.0 + tank.global_basis.x * 12.0 \
+				+ Vector3.UP * 3.0
+		camera.look_at(tank.global_position + Vector3.UP * 3.0)
 	if view == "sight" or view == "thermal" or view == "grenades_thermal":
 		var sight = main.get_node("HUD/GunnerSight")
 		main.get_node("HUD").visible = true
@@ -105,6 +112,8 @@ func _initialize() -> void:
 			frames = FLASH_FRAMES
 		"grenades", "grenades_thermal":
 			frames = GRENADE_FRAMES
+		"grenades_front":
+			frames = GRENADE_FRONT_FRAMES
 	var frame := 0
 	var shots: Array[Image] = []
 	while shots.size() < frames.size():

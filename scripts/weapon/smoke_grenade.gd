@@ -2,23 +2,32 @@ class_name SmokeGrenade
 extends Node3D
 ## Lecący granat dymny i jego rozerwanie (granat z czerwonym fosforem, jak L8 albo M76).
 ##
-## Granat leci łukiem, obracając się. Po `fuse_time` s albo gdy opadając zejdzie na `burst_height` m nad ziemię,
-## mały ładunek rozrywa go w powietrzu:
-## - krótki błysk ognia i światła (oświetla też dym), trzask iskier,
-## - kula dymu, która w ciągu 1-3 s rośnie i opada w gęstą białoszarą chmurę,
-## - płonące kawałki fosforu spadają łukiem, ciągną za sobą dym i dymią jeszcze na ziemi.
-## Dym trafia do obszaru zasłony dymnej (SmokeField z `screen`), więc zasłania też termowizję i trzyma się kilka minut.
+## Jak to wygląda naprawdę: granat leci 20-50 m i mały ładunek rozrywa go kilka metrów nad ziemią.
+## Rozlatują się płonące kawałki fosforu, które spadają, dymią w locie i dalej dymią na ziemi.
+## Zasłona od ziemi do ok. 7 m powstaje w 2-6 s i trzyma się do ok. 3 minut, płynąc z wiatrem.
+##
+## W grze:
+## - granat leci łukiem, obracając się, i rozrywa się, gdy przeleci w poziomie `burst_distance` m
+##   (SmokeLauncher dobiera prędkość tak, żeby był wtedy na zadanej wysokości),
+## - błysk, pomarańczowe iskry i drobiny fosforu, mały obłoczek w miejscu rozerwania,
+## - 5-7 płonących kawałków rozlatuje się nieregularnie na boki i w dół: każdy ciągnie dym, a na ziemi
+##   dymi jeszcze 50-90 s. Chmura gęstnieje stopniowo, ma nieregularny kształt (inny przy każdym granacie)
+##   i sięga od miejsca rozerwania do ziemi.
+## Dym trafia do obszaru zasłony dymnej (SmokeField z `screen`), więc zasłania też termowizję.
 ## Granat, który uderzy w coś przed rozerwaniem (ziemia, wóz), rozrywa się w miejscu uderzenia.
 
-## Kolory płonącego fosforu: biało-żółty, potem pomarańczowy, na końcu ciemnoczerwony.
-const PHOSPHORUS := [Color(10.0, 9.0, 7.0, 1.0), Color(8.0, 5.5, 2.5, 1.0), Color(5.0, 2.2, 0.6, 0.9),
-		Color(1.6, 0.4, 0.05, 0.6), Color(0.4, 0.08, 0.0, 0.0)]
+## Płonący fosfor: jasnopomarańczowy, potem pomarańczowy, na końcu ciemnoczerwony.
+const PHOSPHORUS := [Color(12.0, 7.5, 2.5, 1.0), Color(10.0, 4.8, 1.2, 1.0), Color(7.0, 2.6, 0.5, 0.95),
+		Color(2.5, 0.6, 0.08, 0.6), Color(0.5, 0.1, 0.0, 0.0)]
+## Iskry ładunku rozrywającego: pomarańczowo-żółte.
+const SPARKS := [Color(12.0, 8.0, 3.0, 1.0), Color(9.0, 4.2, 1.0, 1.0), Color(4.0, 1.2, 0.15, 0.7),
+		Color(0.6, 0.1, 0.0, 0.0)]
 const GRAVITY := 9.8
-## Opór powietrza granatu (1/m): tępy walec szybko zwalnia.
-const DRAG := 0.004
+## Granat bez rozerwania (np. zgubiony nad przepaścią) znika po tym czasie (s).
+const SAFETY_FUSE := 6.0
 
-var fuse_time := 2.3
-var burst_height := 5.0
+## Po ilu metrach lotu w poziomie granat się rozrywa.
+var burst_distance := 30.0
 ## Środek obszaru zasłony dymnej (wspólny dla całej salwy).
 var screen_center := Vector3.ZERO
 ## Czy granat już się rozerwał (do testów).
@@ -81,22 +90,18 @@ func _physics_process(delta: float) -> void:
 		return
 	_age += delta
 	_velocity += Vector3.DOWN * GRAVITY * delta
-	_velocity -= _velocity * minf(DRAG * _velocity.length() * delta, 0.5)
 	var next := _position + _velocity * delta
-	var space := get_world_3d().direct_space_state
 	var query := PhysicsRayQueryParameters3D.create(_position, next)
 	query.exclude = _exclude
-	var hit := space.intersect_ray(query)
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		_position = hit.position + (hit.normal as Vector3) * 0.2
 		_burst()
 		return
 	_position = next
 	_spin = Basis(_spin_axis, _spin_speed * delta) * _spin
-	if _age >= fuse_time:
-		_burst()
-		return
-	if _velocity.y < 0.0 and _height_above_ground() < burst_height:
+	var travelled := Vector2(_position.x - _launch_position.x, _position.z - _launch_position.z).length()
+	if travelled >= burst_distance or _age >= SAFETY_FUSE:
 		_burst()
 
 
@@ -110,13 +115,6 @@ func _place_mesh(ahead: float) -> void:
 	# Siatka granatu ma środek w `_mesh_center`, a ten ma być w miejscu granatu.
 	_mesh.global_transform = Transform3D(_spin, at - _spin * _mesh_center)
 	global_position = at
-
-
-func _height_above_ground() -> float:
-	var query := PhysicsRayQueryParameters3D.create(_position, _position + Vector3.DOWN * 50.0)
-	query.exclude = _exclude
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	return 50.0 if hit.is_empty() else _position.y - (hit.position as Vector3).y
 
 
 ## Ładunek wyrzucający: mały błysk i obłoczek przy wylocie rury.
@@ -150,55 +148,51 @@ func _burst() -> void:
 	set_physics_process(false)
 
 
-## Rozerwanie granatu w `point`. Działa też bez karty graficznej (wtedy bez dymu).
+## Rozerwanie granatu w `point`. Działa też bez karty graficznej (wtedy bez dymu i bez płonących kawałków).
 static func burst(world: Node, point: Vector3, velocity: Vector3, center: Vector3, exclude: Array[RID] = []) -> void:
-	var drift := velocity * 0.25
-	# Błysk ładunku rozrywającego: biało-żółta kula ognia i trzask iskier.
-	WeaponEffects._flash(world, point, Vector3.UP, 0, Vector2.ONE * randf_range(1.6, 2.6), {
-		life = randf_range(0.06, 0.09), tongues = randf_range(9.0, 14.0), raggedness = 1.0, grow = 1.6,
-		core = Vector3(14.0, 13.0, 10.0), flame = Vector3(9.0, 6.0, 2.5), edge = Vector3(2.5, 1.0, 0.2),
+	var drift := Vector3(velocity.x, 0.0, velocity.z) * 0.2
+	# Błysk ładunku rozrywającego: pomarańczowo-żółta kula ognia.
+	WeaponEffects._flash(world, point, Vector3.UP, 0, Vector2.ONE * randf_range(1.4, 2.2), {
+		life = randf_range(0.07, 0.1), tongues = randf_range(9.0, 14.0), raggedness = 1.0, grow = 1.7,
+		core = Vector3(14.0, 11.0, 6.0), flame = Vector3(10.0, 5.0, 1.4), edge = Vector3(3.0, 1.0, 0.15),
 	})
-	WeaponEffects._flash_light(world, point, Color(1.0, 0.86, 0.65), 25.0, 24.0, 0.15)
+	WeaponEffects._flash_light(world, point, Color(1.0, 0.7, 0.35), 30.0, 26.0, 0.25)
 	WeaponEffects._burst(world, point, Vector3.UP, {
-		amount = randi_range(60, 90), lifetime = 0.35, speed = Vector2(12, 35), spread = 180.0, damping = 12.0,
-		gravity = Vector3(0, -9.8, 0), size = Vector2(0.4, 1.0), streaks = true, colors = WeaponEffects.SPARKS,
+		amount = randi_range(70, 100), lifetime = 0.55, speed = Vector2(10, 30), spread = 180.0, damping = 8.0,
+		gravity = Vector3(0, -9.8, 0), size = Vector2(0.6, 1.3), streaks = true, colors = SPARKS,
 	})
-	# Płonące drobiny fosforu: dużo małych, spadają łukiem i długo świecą.
-	WeaponEffects._burst(world, point, (Vector3.UP + drift.normalized() * 0.3).normalized(), {
-		amount = randi_range(50, 80), lifetime = randf_range(2.0, 2.8), speed = Vector2(3, 11), spread = 120.0,
-		damping = 1.2, gravity = Vector3(0, -6.0, 0), size = Vector2(0.05, 0.14), colors = PHOSPHORUS,
+	# Drobiny płonącego fosforu: dużo, rozlatują się na boki, spadają łukiem i długo świecą na pomarańczowo.
+	WeaponEffects._burst(world, point, Vector3.UP, {
+		amount = randi_range(70, 110), lifetime = randf_range(2.4, 3.2), speed = Vector2(3, 12), spread = 110.0,
+		damping = 1.0, gravity = Vector3(0, -7.0, 0), size = Vector2(0.08, 0.2), colors = PHOSPHORUS,
 	})
 	var field := SmokeField.at(world, point, center, Vector3.ZERO, true)
 	if field == null:
 		return
-	var seed := randf() * 100.0
-	# Rozrywająca się kula dymu: szybko rośnie na boki i trochę w dół...
+	# Mały obłoczek w miejscu rozerwania (nie gruba kula: zasłonę robią spadające kawałki).
 	field.add_emitter({
-		from = point, radius = randf_range(1.4, 1.9), duration = 0.15, velocity = drift, spread = randf_range(8.0, 12.0),
-		push = 0.8, smoke = randf_range(60.0, 80.0), heat = 6.0, jitter = 8.0, expand = randf_range(10.0, 16.0),
-		seed = seed,
+		from = point, radius = randf_range(0.9, 1.3), duration = 0.12, velocity = drift, spread = randf_range(4.0, 7.0),
+		push = 0.6, smoke = randf_range(18.0, 26.0), heat = 0.8, jitter = 6.0, expand = randf_range(5.0, 8.0),
+		seed = randf() * 100.0,
 	})
-	# ...potem chmura gęstnieje i opada za spadającymi kawałkami fosforu (1-3 s).
-	var below := point + Vector3.DOWN * randf_range(2.0, 3.5) + drift * 0.5
-	field.add_emitter({
-		delay = 0.1, from = point, to = below, radius = randf_range(2.2, 2.9), duration = randf_range(2.0, 3.0),
-		fade_out = true, velocity = Vector3.DOWN * 1.5 + drift * 0.3, spread = 2.0, push = 0.25,
-		smoke = randf_range(14.0, 20.0), heat = 1.5, jitter = 3.0, expand = 1.5, seed = seed + 1.0,
-	})
-	# Kilka większych płonących kawałków: lecą łukiem, dymią w locie i jeszcze długo na ziemi.
-	for _i in 2:
+	# Płonące kawałki rozlatują się nieregularnie: każdy kierunek z innym zasięgiem, więc chmura
+	# ma za każdym razem inny, postrzępiony kształt.
+	var pieces := randi_range(5, 7)
+	var turn := randf() * TAU
+	for i in pieces:
+		var angle := turn + TAU * (i + randf_range(-0.3, 0.3)) / pieces
+		var out := Vector3(cos(angle), 0.0, sin(angle))
+		var speed := randf_range(2.0, 8.0)
 		var piece := BurningPiece.new()
 		world.add_child(piece)
-		var throw := Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized()
-		piece.start(field, point, throw * randf_range(4.0, 9.0) + drift, exclude)
+		piece.start(field, point, out * speed + Vector3.UP * randf_range(-2.0, 2.5) + drift, exclude)
 
 
-## Płonący kawałek fosforu: świecąca kropka z dymem, która spada i dymi na ziemi.
+## Płonący kawałek fosforu: świecąca pomarańczowa kula z dymem, która spada i dymi na ziemi.
 class BurningPiece extends Node3D:
 	var _velocity := Vector3.ZERO
 	var _exclude: Array[RID] = []
 	var _landed := false
-	var _field: SmokeField
 	var _glow: MeshInstance3D
 	var _light: OmniLight3D
 	var _burn_time := 0.0
@@ -210,51 +204,53 @@ class BurningPiece extends Node3D:
 		global_position = at
 		_velocity = velocity
 		_exclude = exclude
-		_field = field
-		_burn_time = randf_range(25.0, 45.0)
+		_burn_time = randf_range(50.0, 90.0)
 		var sphere := SphereMesh.new()
-		sphere.radius = 0.06
-		sphere.height = 0.12
+		sphere.radius = 0.08
+		sphere.height = 0.16
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Color(1.0, 0.85, 0.6)
+		material.albedo_color = Color(1.0, 0.65, 0.25)
 		material.emission_enabled = true
-		material.emission = Color(1.0, 0.7, 0.35)
-		material.emission_energy_multiplier = 8.0
+		material.emission = Color(1.0, 0.5, 0.12)
+		material.emission_energy_multiplier = 14.0
 		sphere.material = material
 		_glow = MeshInstance3D.new()
 		_glow.mesh = sphere
 		_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_glow)
 		_light = OmniLight3D.new()
-		_light.light_color = Color(1.0, 0.75, 0.45)
-		_light.light_energy = 1.5
-		_light.omni_range = 3.0
+		_light.light_color = Color(1.0, 0.6, 0.25)
+		_light.light_energy = 3.0
+		_light.omni_range = 5.0
 		add_child(_light)
-		# Dym w locie i potem słup dymu z ziemi (słabnie, gdy fosfor się dopala).
+		# Jedno źródło na cały czas: pionowy słup od kawałka do 5 m nad nim (w locie to smuga w chmurze,
+		# na ziemi zasłona od ziemi do ok. 6-7 m, jak w prawdziwych granatach). Słabnie, gdy fosfor się
+		# dopala. Dym gromadzi się, więc zasłona gęstnieje stopniowo, a wiatr ją przesuwa.
+		var height := randf_range(4.0, 6.0)
 		field.add_emitter({
-			follow = self, from = at, radius = 0.7, duration = _burn_time, fade_out = true,
-			velocity = Vector3.UP * 0.6, push = 0.15, smoke = randf_range(5.0, 7.0), heat = 1.2, jitter = 1.2,
-			seed = randf() * 100.0,
+			follow = self, from = at, to = at + Vector3.UP * height, radius = randf_range(1.0, 1.4),
+			duration = _burn_time, fade_out = true, velocity = Vector3.UP * 0.8, spread = 0.6, push = 0.1,
+			smoke = randf_range(8.0, 11.0), heat = 1.0, jitter = 1.5, seed = randf() * 100.0,
 		})
 
 	func _physics_process(delta: float) -> void:
 		_age += delta
 		var fade := clampf(1.0 - _age / _burn_time, 0.0, 1.0)
+		_glow.scale = Vector3.ONE * (0.35 + 0.65 * fade) * randf_range(0.85, 1.15)
 		# Światło tylko przez pierwsze sekundy (dużo kawałków naraz to dużo świateł).
 		if _light:
-			_light.light_energy = 1.5 * clampf(1.0 - _age / 4.0, 0.0, 1.0) * randf_range(0.7, 1.0)
-			if _age > 4.0:
+			_light.light_energy = 3.0 * clampf(1.0 - _age / 5.0, 0.0, 1.0) * randf_range(0.7, 1.0)
+			if _age > 5.0:
 				_light.queue_free()
 				_light = null
-		_glow.scale = Vector3.ONE * (0.4 + 0.6 * fade)
 		if _age >= _burn_time:
 			queue_free()
 			return
 		if _landed:
 			return
-		_velocity += Vector3.DOWN * 9.8 * delta
-		_velocity -= _velocity * minf(1.5 * delta, 0.5)
+		_velocity += Vector3.DOWN * GRAVITY * delta
+		_velocity -= _velocity * minf(1.2 * delta, 0.5)
 		var next := global_position + _velocity * delta
 		var query := PhysicsRayQueryParameters3D.create(global_position, next)
 		query.exclude = _exclude

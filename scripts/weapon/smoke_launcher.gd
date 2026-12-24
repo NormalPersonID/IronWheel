@@ -2,7 +2,7 @@ class_name SmokeLauncher
 extends Node
 ## Wyrzutnie granatów dymnych (56 rur `Granat Dymny` w modelu).
 ##
-## G: salwa, V: zmiana trybu. Po każdej salwie wyrzutnie ładują się `reload_time` s.
+## G: salwa, V: zmiana trybu, B: zasięg rozerwania (20, 30, 40, 50 m). Po każdej salwie wyrzutnie ładują się `reload_time` s.
 ## Każda grupa wyrzutni wystrzeliwuje w jednej salwie jeden granat, najpierw z rur najbliżej przodu wozu.
 ## - Tryb 1 (PRZÓD): dach wieży z przodu (12 rur), boki wieży (9 z każdej strony), przód kadłuba
 ##   (3 z każdej strony), tył kadłuba (6 z każdej strony). Jedna salwa to do 7 granatów.
@@ -23,12 +23,14 @@ enum Mode { FRONT, REAR }
 @export_group("Salwa")
 ## Czas ładowania między salwami (s).
 @export var reload_time := 3.0
-## Prędkość wylotowa granatu (m/s).
-@export var launch_speed := 22.0
-## Po ilu sekundach lotu granat się rozrywa (zapalnik czasowy).
-@export var fuse_time := 2.3
-## Granat rozrywa się wcześniej, gdy opadając zejdzie na tę wysokość nad ziemią (m).
-@export var burst_height := 5.0
+## Zasięgi rozerwania do wyboru klawiszem B (m od wozu). L8/M76: zasłona 20-50 m od wozu.
+@export var burst_ranges: Array[float] = [20.0, 30.0, 40.0, 50.0]
+## Który zasięg jest wybrany na start (0 = pierwszy z listy).
+@export var range_index := 1
+## Wysokość rozerwania nad ziemią (m). Prawdziwe granaty: ok. 7-10 m, kawałki fosforu spadają i dymią na ziemi.
+@export var burst_altitude := 8.0
+## Najwyższa prędkość wylotowa (m/s): płaskie rury nie dorzucą dalej, rozerwą się wtedy niżej.
+@export var max_launch_speed := 45.0
 ## Kolejne granaty salwy wylatują co tyle sekund (prawdziwe wyrzutnie odpalają je prawie razem).
 @export var salvo_spread_time := 0.06
 
@@ -55,8 +57,20 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	if Input.is_action_just_pressed("smoke_mode"):
 		toggle_mode()
+	if Input.is_action_just_pressed("smoke_range"):
+		cycle_range()
 	if Input.is_action_just_pressed("smoke_grenade"):
 		fire()
+
+
+## Następny zasięg rozerwania z listy `burst_ranges`.
+func cycle_range() -> void:
+	range_index = (range_index + 1) % burst_ranges.size()
+
+
+## Wybrany zasięg rozerwania (m).
+func burst_range() -> float:
+	return burst_ranges[clampi(range_index, 0, burst_ranges.size() - 1)]
 
 
 func toggle_mode() -> void:
@@ -110,14 +124,15 @@ func fire() -> int:
 	if mode == Mode.REAR:
 		forward = -forward
 	# Środek obszaru zasłony: tam, gdzie mniej więcej rozerwą się granaty.
-	var screen_center := body.global_position + forward * 15.0
+	var screen_center := body.global_position + forward * burst_range() * 0.6
+	var ground_y := _ground_below(body)
 	var count := 0
 	for group in _mode_groups():
 		var tubes: Array = _groups.get(group, [])
 		if tubes.is_empty():
 			continue
 		var tube: Dictionary = tubes.pop_front()
-		_launch(world, body, tube, screen_center, count * salvo_spread_time)
+		_launch(world, body, tube, screen_center, ground_y, count * salvo_spread_time)
 		count += 1
 	salvo_fired.emit(count)
 	return count
@@ -130,14 +145,23 @@ func _mode_groups() -> Array:
 			"kadlub_tyl_lewy", "kadlub_tyl_prawy"]
 
 
-func _launch(world: Node, body: RigidBody3D, tube: Dictionary, screen_center: Vector3, delay: float) -> void:
+func _launch(world: Node, body: RigidBody3D, tube: Dictionary, screen_center: Vector3, ground_y: float,
+		delay: float) -> void:
 	var node: MeshInstance3D = tube.node
 	var from: Vector3 = node.global_transform * (tube.local_center as Vector3)
 	var axis: Vector3 = (node.global_basis * (tube.local_axis as Vector3)).normalized()
-	var velocity := axis * launch_speed * randf_range(0.95, 1.05) + MainGun._point_velocity(body, from)
+	var flat := Vector3(axis.x, 0.0, axis.z)
+	var flat_length := maxf(flat.length(), 0.05)
+	flat /= flat_length
+	# Droga w poziomie od rury, tak żeby granat rozerwał się ok. `burst_range()` od środka wozu
+	# (każdy trochę inaczej, więc zasłona nie jest równym łukiem).
+	var from_center := Vector3(from.x - body.global_position.x, 0.0, from.z - body.global_position.z)
+	var distance := maxf(burst_range() * randf_range(0.92, 1.08) - from_center.dot(flat), 6.0)
+	var rise := ground_y + burst_altitude * randf_range(0.85, 1.2) - from.y
+	var speed := launch_speed_for(distance, rise, axis.y / flat_length)
+	var velocity := axis * speed + MainGun._point_velocity(body, from)
 	var grenade := SmokeGrenade.new()
-	grenade.fuse_time = fuse_time * randf_range(0.93, 1.07)
-	grenade.burst_height = burst_height * randf_range(0.85, 1.15)
+	grenade.burst_distance = distance
 	grenade.screen_center = screen_center
 	# Pusta rura: granat z modelu znika, a z rury leci jego kopia.
 	var flying := node.duplicate() as MeshInstance3D
@@ -146,6 +170,22 @@ func _launch(world: Node, body: RigidBody3D, tube: Dictionary, screen_center: Ve
 	node.visible = false
 	world.add_child(grenade)
 	grenade.launch(from, velocity, [body.get_rid()], flying, tube.local_center, delay)
+
+
+## Prędkość wylotowa, przy której granat wystrzelony pod kątem o tangensie `slope` przeleci w poziomie
+## `distance` m i będzie wtedy `rise` m wyżej niż rura (rzut ukośny). Gdy rura jest za płaska, granat
+## rozerwie się niżej (najwyżej `max_launch_speed`).
+func launch_speed_for(distance: float, rise: float, slope: float) -> float:
+	var cos2 := 1.0 / (1.0 + slope * slope)
+	var climb := maxf(distance * slope - rise, distance * 0.08)
+	return minf(sqrt(SmokeGrenade.GRAVITY * distance * distance / (2.0 * cos2 * climb)), max_launch_speed)
+
+
+func _ground_below(body: Node3D) -> float:
+	var query := PhysicsRayQueryParameters3D.create(body.global_position + Vector3.UP, body.global_position + Vector3.DOWN * 10.0)
+	query.exclude = [(body as CollisionObject3D).get_rid()]
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(query)
+	return body.global_position.y - 1.0 if hit.is_empty() else (hit.position as Vector3).y
 
 
 # --- Rozpoznawanie rur ---

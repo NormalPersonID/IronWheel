@@ -56,7 +56,7 @@ Wiatr ustawiasz w węźle **Wind** na mapie (`scenes/test_track.tscn`): **Speed 
 - Obszar płynie z wiatrem o całe komórki, więc dym nie trafia na ścianę obszaru. Najwięcej 4 obszary naraz, najstarszy znika łagodnie. Obszar bez źródeł znika po 30 s.
 - Parametry fizyki są na górze `smoke_field.gd`: `buoyancy` (wypór), `vorticity` (kłębienie), `turbulence`, `mixing` (rozmywanie z powietrzem), zanikanie każdego kanału, `cooling`, `dust_settling`.
 - Wydajność: koszt zależy od liczby obszarów, nie od ilości dymu. Puste bloki 1,4 m promień przeskakuje. Jeśli będzie za wolno: większe `cell_size` albo mniej `pressure_iterations`.
-- Najwięcej 96 źródeł naraz w obszarze (`SmokeGpu.MAX_EMITTERS`), najstarsze wypadają pierwsze.
+- Najwięcej 160 źródeł naraz w obszarze (`SmokeGpu.MAX_EMITTERS`), najstarsze wypadają pierwsze.
 - **Obszary zasłony dymnej** (granaty, etap 7) są osobne od zwykłych: 80 × 20 × 80 m, komórka 0,65 m, najwyżej 3 naraz (`MAX_SCREEN_FIELDS`). Dym rzednie wolno (`smoke_fade` 0,008, zasłona trzyma się kilka minut), obszar czeka 180 s po zgaśnięciu źródeł. W termowizji zasłania tak jak w dzień (`thermal_block` = 1 w materiale) i wygląda jak szara ściana. Zwykły dym (prochowy, kurz) jest w termowizji prawie przezroczysty.
 - Ograniczenia, o których trzeba pamiętać:
   - Każda zmiana w RenderingDevice musi działać także przy renderowaniu w osobnym wątku (`--render-thread separate`), patrz [AGENTS.md](../AGENTS.md).

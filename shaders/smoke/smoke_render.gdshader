@@ -138,7 +138,9 @@ void fragment() {
 		float density = raw * smoothstep(erosion, erosion + 0.3, shape) * (0.75 + 0.5 * shape);
 		// Gorący gaz bez dymu też trochę zasłania (świeci i jest „gęsty” optycznie).
 		float hot = glow * 0.5 * (0.5 + shape);
-		float thermal_see_through = mix(0.1 + 0.25 * min(s.a, 2.0), 1.0, thermal_block);
+		// Dym zasłonowy jest w termowizji jeszcze gęstszy niż w dzień (cząstki fosforu zatrzymują podczerwień),
+		// więc gorący wóz za zasłoną nie prześwituje.
+		float thermal_see_through = mix(0.1 + 0.25 * min(s.a, 2.0), 3.0, thermal_block);
 		float sigma = (density + hot) * extinction * mix(1.0, thermal_see_through, thermal);
 		if (sigma > 0.0) {
 			vec3 source = vec3(0.0);

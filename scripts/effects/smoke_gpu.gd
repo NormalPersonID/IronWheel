@@ -16,7 +16,7 @@ const SIM_SHADER := preload("res://shaders/smoke/smoke_sim.glsl")
 const PASSES: Array[StringName] = [&"obstacles", &"curl", &"advect_velocity", &"divergence", &"jacobi",
 		&"project", &"advect_scalars", &"correct_scalars", &"light", &"occupancy"]
 const GROUP := Vector3i(8, 4, 8)
-const MAX_EMITTERS := 96
+const MAX_EMITTERS := 160
 const MAX_BOXES := 16
 const EMITTER_FLOATS := 20
 const BOX_FLOATS := 28

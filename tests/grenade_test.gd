@@ -35,6 +35,7 @@ func _run() -> void:
 		_check(launcher.grenades_in(group) == EXPECTED[group], "zła liczba rur w grupie %s" % group)
 	_check(launcher.group_names().size() == EXPECTED.size(), "nieznane grupy wyrzutni: %s" % [launcher.group_names()])
 
+	await _test_ranges()
 	await _test_front_mode()
 	await _test_rear_mode()
 
@@ -43,6 +44,34 @@ func _run() -> void:
 	for failure in failures:
 		print("  FAIL: ", failure)
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+
+## Każdy zasięg z listy (B): granaty rozrywają się mniej więcej w tej odległości i 4-13 m nad ziemią.
+## Strzela z gotowych kopii rur, żeby nie zużywać granatów z wyrzutni.
+func _test_ranges() -> void:
+	_check(launcher.burst_range() == 30.0, "zasięg na start to nie 30 m")
+	for k in launcher.burst_ranges.size():
+		var wanted := launcher.burst_range()
+		var tubes: Array = launcher._groups["dach_przod"].slice(0, 1) + launcher._groups["kadlub_tyl_lewy"].slice(0, 1) \
+				+ launcher._groups["wieza_prawa"].slice(0, 1)
+		var before := _grenades()
+		for tube in tubes:
+			var visible: bool = tube.node.visible
+			launcher._launch(main, tank, tube, tank.global_position, launcher._ground_below(tank), 0.0)
+			tube.node.visible = visible
+		await _wait(4.0)
+		for item in _grenades().filter(func(grenade) -> bool: return not before.has(grenade)):
+			var grenade := item as SmokeGrenade
+			var offset := grenade.burst_position - tank.global_position
+			var distance := Vector2(offset.x, offset.z).length()
+			print("== Zasięg %d m: granat rozerwany %.1f m od wozu, %.1f m nad ziemią" % [wanted, distance,
+					grenade.burst_position.y])
+			_check(grenade.has_burst, "granat nie rozerwał się")
+			_check(absf(distance - wanted) < wanted * 0.15 + 1.5, "zasięg %d m: rozerwanie w %.1f m" % [wanted, distance])
+			_check(grenade.burst_position.y > 4.0 and grenade.burst_position.y < 13.0,
+					"zasięg %d m: rozerwanie na wysokości %.1f m" % [wanted, grenade.burst_position.y])
+		launcher.cycle_range()
+	_check(launcher.burst_range() == 30.0, "B nie wraca po kolei do 30 m")
 
 
 func _test_front_mode() -> void:
@@ -72,9 +101,9 @@ func _test_front_mode() -> void:
 		print("   granat: rozerwany %s, %.1f m od wozu (%.1f m do przodu), %.1f m nad ziemią" % [grenade.has_burst,
 				distance, ahead, grenade.burst_position.y])
 		_check(grenade.has_burst, "granat nie rozerwał się")
-		_check(distance > 15.0 and distance < 50.0, "granat rozerwał się w złej odległości (%.1f m)" % distance)
+		_check(distance > 24.0 and distance < 36.0, "granat rozerwał się w złej odległości (%.1f m)" % distance)
 		_check(ahead > 0.0, "granat w trybie PRZÓD rozerwał się za wozem")
-		_check(grenade.burst_position.y > 2.0 and grenade.burst_position.y < 14.0,
+		_check(grenade.burst_position.y > 4.0 and grenade.burst_position.y < 13.0,
 				"granat rozerwał się na złej wysokości (%.1f m)" % grenade.burst_position.y)
 	await _wait(0.2)
 	_check(launcher.is_ready_to_fire(), "po 3 s wyrzutnie nie są gotowe")
@@ -106,7 +135,7 @@ func _test_rear_mode() -> void:
 		if grenade and grenade.has_burst:
 			var ahead := (grenade.burst_position - tank.global_position).dot(tank.global_basis.z)
 			print("== Tryb TYŁ: granat rozerwany %.1f m za wozem" % -ahead)
-			_check(ahead < -10.0, "granat w trybie TYŁ nie poleciał do tyłu (%.1f m)" % ahead)
+			_check(ahead < -22.0 and ahead > -36.0, "granat w trybie TYŁ nie poleciał ok. 30 m do tyłu (%.1f m)" % ahead)
 	for i in 7:
 		launcher.fire()
 		await _wait(3.05)

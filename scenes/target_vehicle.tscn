@@ -11,17 +11,17 @@ albedo_color = Color(0.11, 0.11, 0.1, 1)
 roughness = 0.95
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_hot"]
-render_priority = 0
+render_priority = -2
 shader = ExtResource("1_heat")
 shader_parameter/heat = 1.3
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_warm"]
-render_priority = 0
+render_priority = -2
 shader = ExtResource("1_heat")
 shader_parameter/heat = 0.7
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_mild"]
-render_priority = 0
+render_priority = -2
 shader = ExtResource("1_heat")
 shader_parameter/heat = 0.35
 

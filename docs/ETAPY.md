@@ -182,7 +182,7 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 - Kąty działa ustawione przez użytkownika w Inspectorze i zapisane w `scenes/tank.tscn`: **+9,5° w górę, −15° w dół**. Użytkownik ustawił też obrót wieży **42°/s** (`traverse_speed_deg`) i czas przełączania termowizji **0,7 s** (`thermal_switch_time` w `scenes/main.tscn`). Te wartości mają zostać.
 
 **Decyzje (do zmiany w Inspectorze węzła `SmokeLauncher`):**
-- Klawisz zmiany trybu: V (użytkownik nie podał klawisza).
+- Klawisz zmiany trybu: V, zasięgu: B (użytkownik nie podał klawiszy).
 - Prędkość wylotowa 22 m/s, zapalnik 2,3 s; granat rozrywa się też wcześniej, gdy opadając zejdzie na 5 m nad ziemię, albo gdy w coś uderzy. Wychodzi 20–35 m od wozu, 4–12 m nad ziemią (jak L8/M76: ok. 30 m).
 - Kierunek lotu to oś rury w modelu (z płaskiego dna granatu), więc salwa rozchodzi się wachlarzem tak, jak ustawione są rury. Rury na wieży obracają się z wieżą.
 - Granaty salwy wylatują co 0,06 s.
@@ -202,6 +202,14 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 - tryb TYŁ: 8 salw po 1 granacie, granat rozrywa się ok. 35 m za wozem.
 
 **Zrzut `grenades` (lavapipe):** chmury rosną w ciągu 1–3 s z kul w ścianę przed wozem, po 8 s łączą się w zasłonę.
+
+**Poprawki po pierwszym teście użytkownika:**
+1. „Dym od razu odpływa z wiatrem i odkrywa wóz, grube kłęby, wysoki granat nie zasłania do ziemi”: zasłonę robi teraz 5–7 płonących kawałków z każdego granatu. Rozlatują się nieregularnie na boki (przy każdym granacie inny kształt), spadają z dymem na ziemię i dymią tam 50–90 s słupem od ziemi do ok. 6 m. Zasłona gęstnieje stopniowo, stoi w miejscu przez dłuższy czas (źródła są na ziemi), a dym płynie z wiatrem. W miejscu rozerwania jest tylko mały obłoczek zamiast grubej kuli.
+2. Iskry i drobiny fosforu są bardziej pomarańczowe i jaśniejsze. Płonące kawałki świecą na pomarańczowo, mają światło i ciągną dym.
+3. „Przez dym w termowizji prześwituje czołg”: ciepło celów (`shaders/heat.gdshader`, nakładka dodająca jasność) rysowało się po dymie. Teraz ma `render_priority = -2` (dym ma −1), więc dym je zakrywa. Dym zasłonowy jest też w termowizji 3 razy gęstszy niż w dzień.
+4. Zasięg rozerwania do wyboru klawiszem **B**: 20, 30 (na start), 40 albo 50 m (`burst_ranges` w Inspectorze `SmokeLauncher`). Gra sama dobiera prędkość wylotu każdej rury tak, żeby granat rozerwał się w tej odległości ok. 8 m nad ziemią (`burst_altitude`). Test: odchyłka do ok. 3 m, wysokość 7–9 m.
+
+Źródła o prawdziwych granatach: [M243 smoke grenade launcher (Wikipedia)](https://en.wikipedia.org/wiki/M243_smoke_grenade_launcher): L8 daje chmurę od ziemi do ok. 7 m, 20–50 m od wozu, w 2–6 s. [Army Guide, L8](https://www.army-guide.com/eng/product3823.html): płonące kawałki fosforu spadają na ziemię i dalej dymią. [Army Guide](https://army-guide.com/eng/product3836.html): zasłona trzyma się ok. 3 minut.
 
 **Na później:** dźwięk, uzupełnianie granatów.
 
