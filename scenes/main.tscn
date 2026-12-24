@@ -1,35 +1,40 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bourectyf83yk"]
 
 [ext_resource type="PackedScene" path="res://scenes/test_track.tscn" id="1_track"]
-[ext_resource type="PackedScene" path="res://scenes/tank.tscn" id="2_tank"]
-[ext_resource type="Script" path="res://scripts/chase_camera.gd" id="3_camera"]
-[ext_resource type="Script" path="res://scripts/hud.gd" id="4_hud"]
-[ext_resource type="Script" path="res://scripts/gunner_sight.gd" id="5_sight"]
-[ext_resource type="Script" path="res://scripts/sight_display.gd" id="6_display"]
-[ext_resource type="Shader" path="res://shaders/sight_screen.gdshader" id="7_screen"]
+[ext_resource type="PackedScene" uid="uid://drg15xkwunlkn" path="res://scenes/tank.tscn" id="2_tank"]
+[ext_resource type="Script" uid="uid://ci6n0ktn2qfro" path="res://scripts/chase_camera.gd" id="3_camera"]
+[ext_resource type="Script" uid="uid://75snm3qsacjv" path="res://scripts/hud.gd" id="4_hud"]
+[ext_resource type="Script" uid="uid://bnths4fln1v71" path="res://scripts/gunner_sight.gd" id="5_sight"]
+[ext_resource type="Script" uid="uid://cy3ilyuemtuqa" path="res://scripts/sight_display.gd" id="6_display"]
+[ext_resource type="Shader" uid="uid://g4x1xaf8pydg" path="res://shaders/sight_screen.gdshader" id="7_screen"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sight"]
 shader = ExtResource("7_screen")
+shader_parameter/thermal = 0.0
+shader_parameter/phosphor = Color(0.35, 1, 0.4, 1)
+shader_parameter/thermal_pixel = 2.0
+shader_parameter/glitch = 0.0
+shader_parameter/shot_flash = 0.0
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" unique_id=1856684911]
 
-[node name="TestTrack" parent="." instance=ExtResource("1_track")]
+[node name="TestTrack" parent="." unique_id=1175826165 instance=ExtResource("1_track")]
 
-[node name="Tank" parent="." instance=ExtResource("2_tank")]
+[node name="Tank" parent="." unique_id=1951730636 instance=ExtResource("2_tank")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 
-[node name="ChaseCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
+[node name="ChaseCamera" type="Camera3D" parent="." unique_id=791896014 node_paths=PackedStringArray("target")]
 physics_interpolation_mode = 2
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 5.5, -13)
 fov = 70.0
 script = ExtResource("3_camera")
 target = NodePath("../Tank")
 
-[node name="HUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("tank")]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=149299893 node_paths=PackedStringArray("tank")]
 script = ExtResource("4_hud")
 tank = NodePath("../Tank")
 
-[node name="Speed" type="Label" parent="HUD"]
+[node name="Speed" type="Label" parent="HUD" unique_id=1028510443]
 offset_left = 24.0
 offset_top = 16.0
 offset_right = 324.0
@@ -39,7 +44,7 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 40
 text = "0 km/h"
 
-[node name="Ammo" type="Label" parent="HUD"]
+[node name="Ammo" type="Label" parent="HUD" unique_id=1750739711]
 offset_left = 24.0
 offset_top = 70.0
 offset_right = 424.0
@@ -49,7 +54,7 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 24
 text = "APFSDS 70"
 
-[node name="Controls" type="Label" parent="HUD"]
+[node name="Controls" type="Label" parent="HUD" unique_id=1102000511]
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
@@ -64,7 +69,7 @@ theme_override_font_sizes/font_size = 22
 text = "W/S: jazda    A/D: skręt    Spacja: hamulec    R: postaw wóz na koła    Strzałki: wieża i działo
 Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz    X: celownik (w nim kółko: zoom, N: termowizja)    F: strzał"
 
-[node name="GunnerSight" type="Control" parent="HUD" node_paths=PackedStringArray("turret", "chase_camera", "gun")]
+[node name="GunnerSight" type="Control" parent="HUD" unique_id=1215944417 node_paths=PackedStringArray("turret", "chase_camera", "gun")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -76,13 +81,14 @@ script = ExtResource("5_sight")
 turret = NodePath("../../Tank/Turret")
 chase_camera = NodePath("../../ChaseCamera")
 gun = NodePath("../../Tank/MainGun")
+thermal_switch_time = 0.7
 
-[node name="Screen" type="ColorRect" parent="HUD/GunnerSight"]
+[node name="Screen" type="ColorRect" parent="HUD/GunnerSight" unique_id=1626253598]
 material = SubResource("ShaderMaterial_sight")
 layout_mode = 0
 mouse_filter = 2
 
-[node name="Display" type="Control" parent="HUD/GunnerSight"]
+[node name="Display" type="Control" parent="HUD/GunnerSight" unique_id=84527705]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

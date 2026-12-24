@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://drg15xkwunlkn"]
 
-[ext_resource type="Script" path="res://scripts/tank.gd" id="1_tank"]
-[ext_resource type="PackedScene" path="res://models/Czolg_1.glb" id="2_model"]
-[ext_resource type="Script" path="res://scripts/vehicle_paint.gd" id="3_paint"]
-[ext_resource type="Script" path="res://scripts/turret.gd" id="4_turret"]
-[ext_resource type="Script" path="res://scripts/weapon/main_gun.gd" id="5_gun"]
+[ext_resource type="Script" uid="uid://yuq55hiv3iy6" path="res://scripts/tank.gd" id="1_tank"]
+[ext_resource type="PackedScene" uid="uid://5ggpy8qc7g15" path="res://models/Czolg_1.glb" id="2_model"]
+[ext_resource type="Script" uid="uid://buu3jmjtvshul" path="res://scripts/vehicle_paint.gd" id="3_paint"]
+[ext_resource type="Script" uid="uid://ck41irixdjs4m" path="res://scripts/turret.gd" id="4_turret"]
+[ext_resource type="Script" uid="uid://bxd8x0akukfc2" path="res://scripts/weapon/main_gun.gd" id="5_gun"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hull"]
 size = Vector3(3.3, 1.4, 7.3)
@@ -12,7 +12,7 @@ size = Vector3(3.3, 1.4, 7.3)
 [sub_resource type="BoxShape3D" id="BoxShape3D_turret"]
 size = Vector3(2.3, 1.15, 3.45)
 
-[node name="Tank" type="RigidBody3D"]
+[node name="Tank" type="RigidBody3D" unique_id=1951923720]
 mass = 33000.0
 center_of_mass_mode = 1
 center_of_mass = Vector3(0, 0.4, 0)
@@ -22,26 +22,29 @@ linear_damp_mode = 1
 angular_damp_mode = 1
 script = ExtResource("1_tank")
 
-[node name="Model" parent="." instance=ExtResource("2_model")]
+[node name="Model" parent="." unique_id=630468851 instance=ExtResource("2_model")]
 
-[node name="HullCollision" type="CollisionShape3D" parent="."]
+[node name="HullCollision" type="CollisionShape3D" parent="." unique_id=997994817]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0.08)
 shape = SubResource("BoxShape3D_hull")
 
-[node name="TurretCollision" type="CollisionShape3D" parent="."]
+[node name="TurretCollision" type="CollisionShape3D" parent="." unique_id=522117433]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.865, -0.165)
 shape = SubResource("BoxShape3D_turret")
 
-[node name="Paint" type="Node" parent="." node_paths=PackedStringArray("model")]
+[node name="Paint" type="Node" parent="." unique_id=1173734443 node_paths=PackedStringArray("model")]
 script = ExtResource("3_paint")
 model = NodePath("../Model")
 
-[node name="Turret" type="Node" parent="." node_paths=PackedStringArray("model", "turret_collision")]
+[node name="Turret" type="Node" parent="." unique_id=95285022 node_paths=PackedStringArray("model", "turret_collision")]
 script = ExtResource("4_turret")
 model = NodePath("../Model")
 turret_collision = NodePath("../TurretCollision")
+traverse_speed_deg = 42.0
+max_elevation_deg = 9.5
+max_depression_deg = -15.0
 
-[node name="MainGun" type="Node" parent="." node_paths=PackedStringArray("model", "turret")]
+[node name="MainGun" type="Node" parent="." unique_id=509161416 node_paths=PackedStringArray("model", "turret")]
 script = ExtResource("5_gun")
 model = NodePath("../Model")
 turret = NodePath("../Turret")
