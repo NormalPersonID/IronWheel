@@ -1,6 +1,6 @@
 # IronWheel: instrukcja dla agentów AI
 
-Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (teraz: etap 7, granaty dymne pod G). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
+Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (teraz: etap 7, granaty dymne pod G, w toku). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
 
 ## Projekt w skrócie
 

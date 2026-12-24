@@ -9,8 +9,8 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 | 3. Kolory | scalony | `etap-3-kolory` | #4 |
 | 4. Wieża, celownik, stabilizacja | scalony | `etap-4-wieza` | #5 |
 | 5. Ekran celownika, termowizja, zoom, cele | scalony | `etap-5-celownik` | #7 |
-| 6. Strzelanie APFSDS 75 mm, efekty, dym objętościowy | **czeka na test użytkownika** | `etap-6-strzelanie` | #8 |
-| 7. Granaty dymne (G) | **następny**, plan niżej | `etap-7-granaty-dymne` (od `main` po scaleniu etapu 6) | – |
+| 6. Strzelanie APFSDS 75 mm, efekty, dym objętościowy | scalony | `etap-6-strzelanie` | #8 |
+| 7. Granaty dymne (G) | **w toku**: czeka na odpowiedzi użytkownika (pytania niżej) | `etap-7-granaty-dymne` | – |
 
 ---
 
@@ -99,7 +99,7 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 
 ---
 
-## Etap 6: strzelanie z działa 75 mm pociskami APFSDS (PR #8, w toku)
+## Etap 6: strzelanie z działa 75 mm pociskami APFSDS (PR #8)
 
 **Wymagania użytkownika:**
 - strzał klawiszem F, pociski APFSDS z działa 75 mm z prędkością wylotową jak w RDF/LT,
@@ -130,6 +130,8 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 - `spent_casing.gd`: łuska jako bryła fizyczna (model `Luska` z Blendera). Przez 0,3 s ignoruje własny wóz, bo startuje w jego bryle zderzeń. W termowizji jest ciepła (`materials/heat_casing.tres`). Znika po 15 s, a naraz może leżeć najwyżej 25 łusek.
 - Kamera celownika stoi teraz na osi lufy, tuż przed wieżą, więc krzyż pokazuje dokładnie kierunek strzału (bez przesunięcia na bok). Zostaje tylko opad pocisku.
 - Amunicja i stan („GOTOWY”, „ŁADOWANIE”, „BRAK AMUNICJI”) są widoczne w HUD i na ekranie celownika.
+
+**Scalenie:** użytkownik potwierdził, że etap 6 (z poprawkami dymu) jest skończony. Przed scaleniem przeszły wszystkie testy (`camera`, `drive`, `gun`, `paint`, `smoke`, `turret`).
 
 **Wyniki testu (`tests/gun_test.tscn`):**
 - prędkość wylotowa 1460 m/s,
@@ -167,7 +169,7 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 
 ---
 
-## Etap 7: granaty dymne pod klawiszem G (następny)
+## Etap 7: granaty dymne pod klawiszem G (w toku)
 
 **Zapowiedź użytkownika:** klawisz G wystrzeliwuje granaty dymne. Ma być użyty ten sam dym objętościowy co przy strzale i realistyczny efekt wybuchu granatów.
 
@@ -184,6 +186,9 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 - ile granatów w salwie (np. 4, 6, 8) i z których rur, ile salw (w modelu jest 56 rur), czas przeładowania,
 - czy dym ma zasłaniać termowizję (dym wielospektralny),
 - czy rury mają być po strzale puste, a model granatu ma lecieć (jak lotka pocisku).
+- Przy okazji: użytkownik nie podał jeszcze kątów działa (teraz +12° w górę i −8° w dół, ustawienie w Inspectorze węzła `Turret`).
+
+Pytania zadane użytkownikowi na początku etapu, odpowiedzi jeszcze nie ma.
 
 **Technicznie do zrobienia:**
 - Akcja `smoke_grenade` (G) w `project.godot` i węzeł np. `SmokeLauncher` w `scenes/tank.tscn`, który znajduje rury po nazwie `Granat Dymny`.
