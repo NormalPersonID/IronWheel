@@ -1,6 +1,6 @@
 # IronWheel: instrukcja dla agentów AI
 
-Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (etapy 1–7 scalone, teraz poprawka dymu `poprawka-dym-widocznosc`, następny etap do ustalenia). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
+Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (etapy 1–7 scalone, poprawka kamery `poprawka-kamera-luski` czeka na test, następny etap 8: dźwięki). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
 
 ## Projekt w skrócie
 
@@ -86,7 +86,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 - Na postoju działa tarcie statyczne (sprężyste ugięcie opony), dzięki czemu wóz nie zsuwa się ze zbocza.
 - Klawisz R stawia wóz na koła.
 
-**Kamera (`scripts/chase_camera.gd`):** krąży wokół wozu względem kadłuba. Prawy przycisk myszy obraca kamerę, kółko przybliża, C wraca za wóz. Kamera nie wchodzi pod ziemię. Właściwość `input_enabled` wyłącza celownik.
+**Kamera (`scripts/chase_camera.gd`):** krąży wokół wozu względem kadłuba. Promień omijania przeszkód pomija warstwę fizyki 3 (drobiazgi, np. łuski). Prawy przycisk myszy obraca kamerę, kółko przybliża, C wraca za wóz. Kamera nie wchodzi pod ziemię. Właściwość `input_enabled` wyłącza celownik.
 
 **Kolory (`scripts/vehicle_paint.gd`):**
 - Materiały z Blendera zostają bez zmian.
@@ -121,7 +121,7 @@ tools/run_tests.sh
 Skrypt sam pobiera Godota 4.8 (do `../.ironwheel-cache`), importuje projekt i uruchamia każdy test z `tests/` bez okna. Każdy test wypisuje wyniki i na końcu `RESULT: PASS` albo `RESULT: FAIL`.
 
 - `drive_test`: postój, przyspieszenie, prędkość maksymalna, hamowanie, jazda do tyłu, obrót w miejscu, skręty przy 30/60/90 km/h, progi, kłody, kamienie, rampa, skocznia, podjazd 22°, zbocze 15°.
-- `camera_test`: obrót, przybliżenie, reset, kamera nad ziemią.
+- `camera_test`: obrót, przybliżenie, reset, kamera nad ziemią, kamera nie przyskakuje do łuski.
 - `paint_test`: żadna część nie jest biała, reguły materiałów.
 - `turret_test` (etap 4): szybkości, ogranicznik działa, stabilizacja, precyzyjne celowanie, celownik, przypięcie części.
 

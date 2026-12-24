@@ -11,7 +11,9 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 | 5. Ekran celownika, termowizja, zoom, cele | scalony | `etap-5-celownik` | #7 |
 | 6. Strzelanie APFSDS 75 mm, efekty, dym objętościowy | scalony | `etap-6-strzelanie` | #8 |
 | 7. Granaty dymne (G) | scalony | `etap-7-granaty-dymne` | #9 |
-| Poprawka: dym zawsze widoczny, dym z lufy i łusek jedzie z wozem, ostrzeżenia | **czeka na test użytkownika** | `poprawka-dym-widocznosc` | #10 |
+| Poprawka: dym zawsze widoczny, dym z lufy i łusek jedzie z wozem, ostrzeżenia | scalony | `poprawka-dym-widocznosc` | #10 |
+| Poprawka: kamera nie przyskakuje do łusek | **czeka na test użytkownika** | `poprawka-kamera-luski` | #11 |
+| 8. Dźwięki | **następny**, do ustalenia z użytkownikiem | – | – |
 
 ---
 
@@ -219,6 +221,12 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 Źródła o prawdziwych granatach: [M243 smoke grenade launcher (Wikipedia)](https://en.wikipedia.org/wiki/M243_smoke_grenade_launcher): L8 daje chmurę od ziemi do ok. 7 m, 20–50 m od wozu, w 2–6 s. [Army Guide, L8](https://www.army-guide.com/eng/product3823.html): płonące kawałki fosforu spadają na ziemię i dalej dymią. [Army Guide](https://army-guide.com/eng/product3836.html): zasłona trzyma się ok. 3 minut.
 
 **Na później:** dźwięk, uzupełnianie granatów.
+
+---
+
+## Poprawka: kamera nie przyskakuje do łusek (PR #11)
+
+Użytkownik: „czasem kamera na ułamek sekundy zahacza o łuskę i przybliża się mega blisko do czołgu albo w niego wchodzi”. Kamera za wozem omija przeszkody promieniem od wozu do kamery, a promień trafiał w lecącą łuskę. Łuski są teraz na osobnej warstwie fizyki 3 „Drobiazgi (luski)” (`SpentCasing.DEBRIS_LAYER`), którą promień kamery pomija. Łuski dalej odbijają się od ziemi i wozów, a pociski je trafiają. Test w `camera_test`: łuska zawieszona między wozem a kamerą nie zmienia odległości kamery (bez poprawki kamera skakała z 13 m na 6 m).
 
 ---
 

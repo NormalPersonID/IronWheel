@@ -101,8 +101,10 @@ func _process(delta: float) -> void:
 	var look_dir := Vector3(sin(yaw) * cos(_pitch), -sin(_pitch), cos(yaw) * cos(_pitch))
 	var camera_pos := pivot - look_dir * _distance
 
-	# Kamera nie wchodzi pod ziemię ani w przeszkody (sam wóz jest pomijany).
-	var query := PhysicsRayQueryParameters3D.create(pivot, camera_pos)
+	# Kamera nie wchodzi pod ziemię ani w przeszkody (sam wóz i drobiazgi, np. łuski, są pomijane,
+	# inaczej przelatująca łuska na chwilę przyciągała kamerę do wozu).
+	var query := PhysicsRayQueryParameters3D.create(pivot, camera_pos,
+			~(1 << (SpentCasing.DEBRIS_LAYER - 1)) & 0xFFFFFFFF)
 	var body := target as CollisionObject3D
 	if body:
 		query.exclude = [body.get_rid()]

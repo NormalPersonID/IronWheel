@@ -4,6 +4,8 @@ extends RigidBody3D
 ## Przez pierwszy moment nie zderza się z własnym wozem, bo startuje wewnątrz jego bryły zderzeń.
 
 ## Po ilu sekundach łuska znika.
+## Warstwa fizyki drobnych przedmiotów (łuski). Kamera za wozem ich nie omija.
+const DEBRIS_LAYER := 3
 const LIFETIME := 15.0
 ## Ile łusek może leżeć naraz (najstarsze znikają).
 const MAX_CASINGS := 25
@@ -18,6 +20,8 @@ static var _alive: Array = []
 static func eject(world: Node, mesh_source: MeshInstance3D, tank: PhysicsBody3D, at: Transform3D,
 		velocity: Vector3, spin: Vector3) -> SpentCasing:
 	var casing := SpentCasing.new()
+	# Warstwa drobnych przedmiotów: łuska odbija się od ziemi i wozów, ale kamera jej nie omija.
+	casing.collision_layer = 1 << (DEBRIS_LAYER - 1)
 	casing.mass = 4.0
 	var material := PhysicsMaterial.new()
 	material.bounce = 0.35

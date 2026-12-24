@@ -64,6 +64,16 @@ func _run() -> void:
 	print("== Klawisz C: kamera z tyłu: %s, odległość %.1f m" % [offset.z < 0.0, offset.length()])
 	_check(offset.z < -5.0 and absf(offset.x) < 1.0, "C nie przywraca kamery za wóz")
 
+	# Łuska zawieszona między wozem a kamerą: kamera nie może się do niej przybliżyć.
+	var before := _distance()
+	var casing := SpentCasing.eject(main, null, null, Transform3D(Basis(), (tank.global_position + Vector3.UP * 1.6
+			+ camera.global_position) * 0.5), Vector3.ZERO, Vector3.ZERO)
+	casing.freeze = true
+	await _frames(10)
+	print("== Łuska między wozem a kamerą: odległość %.1f m (przed: %.1f m)" % [_distance(), before])
+	_check(absf(_distance() - before) < 0.5, "kamera przyskoczyła do łuski")
+	casing.queue_free()
+
 	print("")
 	print("RESULT: ", "PASS" if failures.is_empty() else "FAIL (%d)" % failures.size())
 	for failure in failures:
