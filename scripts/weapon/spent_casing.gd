@@ -75,5 +75,5 @@ func _on_hit(_body: Node) -> void:
 	if speed < 0.6 or now - _last_clink < 0.12:
 		return
 	_last_clink = now
-	SoundLibrary.play_at(get_parent(), "luska", global_position, linear_to_db(clampf(speed / 6.0, 0.1, 1.0)) - 4.0,
-			randf_range(0.9, 1.15))
+	SoundLibrary.play_at(get_parent(), "luska", global_position, linear_to_db(clampf(speed / 6.0, 0.15, 1.0)),
+			randf_range(0.93, 1.0))

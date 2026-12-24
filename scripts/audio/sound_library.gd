@@ -19,14 +19,20 @@ const SPEED_OF_SOUND := 343.0
 
 ## Nazwy dźwięków: zapętlone (silnik, opony, napędy wieży) i jednorazowe.
 const LOOPS := ["silnik_jalowy", "silnik_praca", "opony", "wieza", "dzialo_naped"]
-const ONE_SHOTS := ["silnik_start", "strzal", "strzal_echo", "zawieszenie", "uderzenie", "luska", "trafienie_pancerz",
-		"trafienie_ziemia", "granat_wystrzal", "granat_wybuch"]
+const ONE_SHOTS := ["strzal", "strzal_echo", "zawieszenie", "uderzenie", "luska", "trafienie_pancerz",
+		"trafienie_ziemia", "granat_wystrzal", "granat_salwa", "granat_wybuch"]
 
 ## Inne nazwy plików, które też pasują (np. nazwy nadane przez użytkownika w FL Studio).
 const ALIASES := {
 	"silnik_jalowy": ["SilnikJalowy"],
 	"silnik_praca": ["SilnikPraca"],
-	"silnik_start": ["SilnikStartPlynne", "SilnikStart"],
+}
+## Jak daleko słychać dźwięk: `unit_size` (do tej odległości w m pełna głośność, dalej cichnie)
+## i poprawka głośności (dB). Głośne rzeczy (strzał, wybuchy) słychać daleko, drobne (łuska) tylko blisko.
+const REACH := {
+	"strzal": [60.0, 0.0], "strzal_echo": [60.0, 0.0], "trafienie_pancerz": [35.0, 0.0],
+	"trafienie_ziemia": [40.0, 0.0], "granat_wybuch": [30.0, 0.0], "granat_salwa": [20.0, 0.0],
+	"granat_wystrzal": [15.0, 0.0], "uderzenie": [15.0, 0.0], "zawieszenie": [10.0, 0.0], "luska": [6.0, 0.0],
 }
 
 static var _cache := {}
@@ -82,7 +88,9 @@ static func play_at(world: Node, sound_name: String, position: Vector3, volume_d
 	player.volume_db = volume_db
 	player.pitch_scale = pitch * randf_range(0.96, 1.04)
 	player.max_distance = max_distance
-	player.unit_size = 12.0
+	var reach: Array = REACH.get(sound_name, [12.0, 0.0])
+	player.unit_size = reach[0]
+	player.volume_db += reach[1]
 	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	world.add_child(player)
 	player.global_position = position
@@ -152,8 +160,6 @@ static func _placeholder(sound_name: String) -> AudioStreamWAV:
 			samples = _engine(1.0, 30.0, 0.15)
 		"silnik_praca":
 			samples = _engine(1.0, 30.0, 0.45)
-		"silnik_start":
-			samples = _engine(1.2, 30.0, 0.3)
 		"opony":
 			samples = _rumble(1.0)
 		"wieza":
@@ -176,6 +182,8 @@ static func _placeholder(sound_name: String) -> AudioStreamWAV:
 			samples = _blast(0.8, 0.6, 60.0)
 		"granat_wystrzal":
 			samples = _thump(0.3, 110.0, 0.7)
+		"granat_salwa":
+			samples = _thump(0.6, 110.0, 0.7)
 		"granat_wybuch":
 			samples = _blast(1.0, 0.5, 80.0)
 		_:
