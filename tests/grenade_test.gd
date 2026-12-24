@@ -98,9 +98,15 @@ func _test_front_mode() -> void:
 		var offset := grenade.burst_position - tank.global_position
 		var ahead := offset.dot(forward)
 		var distance := Vector2(offset.x, offset.z).length()
-		print("   granat: rozerwany %s, %.1f m od wozu (%.1f m do przodu), %.1f m nad ziemią" % [grenade.has_burst,
-				distance, ahead, grenade.burst_position.y])
+		print("   granat: rozerwany %s, %.1f m od wozu (%.1f m do przodu), %.1f m nad ziemią%s" % [grenade.has_burst,
+				distance, ahead, grenade.burst_position.y,
+				", uderzył w %s" % (grenade.hit_collider as Node).name if grenade.hit_collider else ""])
 		_check(grenade.has_burst, "granat nie rozerwał się")
+		_check(grenade.hit_collider == null or not (grenade.hit_collider as Node).name.begins_with("Ground"),
+				"granat spadł na ziemię przed rozerwaniem")
+		if grenade.hit_collider:
+			# Uderzył po drodze w przeszkodę na mapie (rampa, kłoda): wtedy rozrywa się wcześniej.
+			continue
 		_check(distance > 24.0 and distance < 36.0, "granat rozerwał się w złej odległości (%.1f m)" % distance)
 		_check(ahead > 0.0, "granat w trybie PRZÓD rozerwał się za wozem")
 		_check(grenade.burst_position.y > 4.0 and grenade.burst_position.y < 13.0,

@@ -33,6 +33,8 @@ var screen_center := Vector3.ZERO
 ## Czy granat już się rozerwał (do testów).
 var has_burst := false
 var burst_position := Vector3.ZERO
+## Co trafił granat, jeśli rozerwał się przy uderzeniu (null = rozerwał się w powietrzu).
+var hit_collider: Object = null
 
 var _position := Vector3.ZERO
 var _velocity := Vector3.ZERO
@@ -96,6 +98,7 @@ func _physics_process(delta: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		_position = hit.position + (hit.normal as Vector3) * 0.2
+		hit_collider = hit.collider
 		_burst()
 		return
 	_position = next
