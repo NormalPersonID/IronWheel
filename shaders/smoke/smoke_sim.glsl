@@ -1,5 +1,5 @@
 // Symulacja dymu objętościowego na siatce 3D (shader obliczeniowy). Każdy krok czasu to kilka przejść,
-// wybieranych przez wersję shadera (scripts/effects/smoke_sim.gd uruchamia je po kolei):
+// wybieranych przez wersję shadera (scripts/effects/smoke_gpu.gd uruchamia je po kolei):
 //   obstacles        komórki zajęte przez ziemię i bryły wozów (z ich prędkością, więc jadący wóz pcha dym),
 //   curl             wirowość pola prędkości (do podtrzymania kłębów),
 //   advect_velocity  przeniesienie prędkości, wypór ciepłego gazu, zawirowania, opór do wiatru, emitery,

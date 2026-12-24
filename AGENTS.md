@@ -1,6 +1,6 @@
 # IronWheel: instrukcja dla agentów AI
 
-Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto i co jest w toku.
+Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (teraz: etap 7, granaty dymne pod G). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
 
 ## Projekt w skrócie
 
@@ -46,7 +46,8 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scripts/gunner_sight.gd`, `scripts/sight_display.gd` | celownik: logika (zoom, termowizja) i rysowanie ekranu (etap 5) |
 | `scenes/target_vehicle.tscn`, `shaders/heat.gdshader` | cel z ciepłem widocznym w termowizji (etap 5) |
 | `scripts/weapon/main_gun.gd`, `projectile.gd`, `spent_casing.gd`, `weapon_effects.gd`, `shaders/tracer_trail.gdshader` | działo 75 mm: strzał, pocisk ze smugą, łuski, efekty (etap 6) |
-| `scripts/effects/smoke_field.gd`, `scripts/effects/smoke_gpu.gd`, `shaders/smoke/smoke_sim.glsl`, `shaders/smoke/smoke_render.gdshader` | dym objętościowy: obszar dymu, jego zasoby na karcie graficznej, symulacja gazu (shader obliczeniowy) i rysowanie promieniami (etap 6) |
+| `scripts/effects/smoke_field.gd`, `scripts/effects/smoke_gpu.gd`, `shaders/smoke/smoke_sim.glsl`, `shaders/smoke/smoke_render.gdshader` | dym objętościowy: obszar dymu, jego zasoby na karcie graficznej, symulacja gazu (shader obliczeniowy) i rysowanie promieniami (etap 6, opis w [docs/DYM.md](docs/DYM.md)) |
+| `scripts/effects/smoke_source.gd` | węzeł `SmokeSource`: dym w dowolnym miejscu sceny, ustawiany w Inspectorze |
 | `shaders/effects/flash.gdshader` | błysk ognia (wylot lufy, trafienie) z kształtem z szumu, każdy inny (etap 6) |
 | `scripts/environment/wind.gd` | węzeł `Wind` na mapie: wiatr dla dymu i kurzu (globalny parametr shaderów `wind_velocity`) |
 | `tools/capture/effects_capture.gd` | zrzut ekranu efektów strzału, opis w „Testy” |
@@ -54,7 +55,8 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `tests/*.tscn` + `.gd` | automatyczne testy uruchamiane bez okna |
 | `tools/run_tests.sh` | uruchamia wszystkie testy, sam pobiera Godota 4.8 |
 | `tools/model_preview.py` | lista części modelu i podgląd PNG z kilku stron (do oglądania modelu bez GPU) |
-| `docs/ETAPY.md` | dziennik etapów: co zrobiono, decyzje, znane problemy, pomysły |
+| `docs/ETAPY.md` | dziennik etapów: co zrobiono, decyzje, znane problemy, następny etap, pomysły |
+| `docs/DYM.md` | dym objętościowy: jak go używać (węzeł i kod) i jak działa |
 
 `scenes/test_track.tscn` i `materials/*.tres` zostały raz wygenerowane skryptem. Teraz edytuje się je normalnie.
 
@@ -92,8 +94,8 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 
 **Wieża (etap 4, `scripts/turret.gd`, `scripts/turret_grouping.gd`, `scripts/gunner_sight.gd`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md).
 
-**Działo i efekty (etap 6, `scripts/weapon/`, `scripts/effects/`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md).
-- Dym i kurz to symulacja gazu (`SmokeField`). Nowe źródło dymu dodaje się przez `SmokeField.at(świat, punkt, środek_obszaru)` i `add_emitter({...})` (klucze opisane w kodzie). `at()` zwraca null bez RenderingDevice (np. testy bez okna), więc kod efektów musi to sprawdzać.
+**Działo i efekty (etap 6, `scripts/weapon/`, `scripts/effects/`):** opis jest w [docs/ETAPY.md](docs/ETAPY.md), a dym w [docs/DYM.md](docs/DYM.md).
+- Dym i kurz to symulacja gazu (`SmokeField`). Każdy nowy efekt z dymem (granaty, pożary, kurz spod kół) ma używać tego systemu, a nie własnych cząsteczek: węzeł `SmokeSource` albo `SmokeField.at(świat, punkt, środek_obszaru)` i `add_emitter({...})`. `at()` zwraca null bez RenderingDevice (np. testy bez okna), więc kod efektów musi to sprawdzać.
 - Wszystko, co dotyka RenderingDevice, robi `SmokeGpu` przez `RenderingServer.call_on_render_thread`. Godot może renderować w osobnym wątku (u użytkownika tak było i dawało tysiące błędów `uniform_set_create`), więc: nie wywołuj RenderingDevice z głównego wątku, materiał dostaje `Texture3DRD` dopiero po `SmokeGpu.ready`, a przed zwolnieniem tekstur materiał przestaje ich używać. Sprawdzaj zmiany także z `--render-thread separate`.
 - Programowy Vulkan (lavapipe) rysuje dym bardzo wolno (kilka sekund na klatkę przy kilku obszarach). Długie testy obciążeniowe z oknem rób krótkie (kilka strzałów) i z `timeout`.
 - Plik `.glsl` ma kilka wersji (`#[versions]`, w kodzie potrzebna linia `#VERSION_DEFINES`). Po zmianie `.glsl` uruchom import (`godot --headless --path . --import`), bo uruchomienie ze `--script` nie importuje plików na nowo.
@@ -121,6 +123,7 @@ Skrypt sam pobiera Godota 4.8 (do `../.ironwheel-cache`), importuje projekt i ur
 - `turret_test` (etap 4): szybkości, ogranicznik działa, stabilizacja, precyzyjne celowanie, celownik, przypięcie części.
 
 - `gun_test` (etap 6): prędkość wylotowa, balistyka, trafienie celu, odrzut, klapa i łuski, szybkostrzelność, pusty magazynek.
+- `smoke_test` (etap 6): bez karty graficznej `SmokeSource` i efekty trafień działają bez błędów i nie tworzą obszarów dymu.
 
 Ważne ograniczenie: tryb bez okna (`--headless`) niczego nie rysuje i nie kompiluje shaderów. Do oglądania samego modelu służy `tools/model_preview.py` (potrzebuje `numpy` i `pillow`).
 
@@ -131,7 +134,7 @@ godot --path . --display-driver x11 --rendering-driver vulkan --fixed-fps 60 --r
       --script tools/capture/effects_capture.gd -- /tmp/muzzle.png muzzle
 ```
 
-- Widoki: `muzzle` (bok wozu), `flash` (klatki 1–9: sam ogień), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `orbit` (czas staje, kamera obiega dym), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
+- Widoki: `muzzle` (bok wozu), `flash` (klatki 1–9: sam ogień), `chase` (zza wozu), `drive` (wóz wjeżdża w dym po strzale), `wind` (15 s z daleka: dym płynie z wiatrem), `orbit` (czas staje, kamera obiega dym), `source` (trzy węzły `SmokeSource`, bez strzału), `impact` (cel na 200 m), `ground` (trafienie w ziemię), `sight` (celownik, zoom 4x), `thermal` (celownik w termowizji). Wynik to jeden PNG z 6 klatkami po strzale (2, 5, 12, 30, 90, 240).
 - Najpierw uruchom import (patrz wyżej), inaczej nowe shadery obliczeniowe mogą być nieaktualne.
 - Potrzebny jest serwer X (Xvfb, np. `DISPLAY=:99`) i sterownik Vulkan lavapipe z Mesy (`mesa-vulkan-drivers`, `VK_ICD_FILENAMES` wskazuje jego plik `lvp_icd.json`). Jeden zrzut trwa 2–5 minut.
 - Jeśli w piaskownicy nie ma roota: pobierz pakiety RPM/DEB (Xvfb, xkbcomp, mesa-vulkan-drivers i ich biblioteki), rozpakuj je do katalogu poza repo i ustaw `LD_LIBRARY_PATH`. Xvfb ma wpisaną na stałe ścieżkę do `xkbcomp`, więc trzeba mu podać `-xkbdir` i podmienić tę ścieżkę w pliku (albo zrobić dowiązanie w tym miejscu).

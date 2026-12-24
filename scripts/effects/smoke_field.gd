@@ -38,7 +38,7 @@ var vorticity := 1.2
 var turbulence := 8.0
 var turbulence_scale := 0.22
 ## Mieszanie dymu z powietrzem (m²/s): chmura rośnie i rzednie.
-var mixing := 0.3
+var mixing := 0.15
 ## Zanikanie (1/s): jasny dym, kurz, ciemny dym.
 var smoke_fade := 0.035
 var dust_fade := 0.05
@@ -159,6 +159,8 @@ func _setup(world: Node, center: Vector3, size: Vector3) -> void:
 	_material.set_shader_parameter(&"extinction", EXTINCTION)
 	_material.set_shader_parameter(&"occupancy_block", cell_size * SmokeGpu.OCCUPANCY_BLOCK)
 	material_override = _material
+	# Obszar stoi w świecie, nawet gdy dodano go jako dziecko ruchomego węzła (np. wieży).
+	top_level = true
 	world.add_child(self)
 	global_position = _corner + extent * 0.5
 	_gpu = SmokeGpu.create(_cells, pressure_iterations)

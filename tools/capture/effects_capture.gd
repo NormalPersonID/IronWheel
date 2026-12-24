@@ -7,12 +7,14 @@ extends SceneTree
 ## sight (celownik działonowego, zoom 4x, strzał w cel na 200 m), thermal (to samo w termowizji),
 ## chase (zza wozu, jak kamera w grze), drive (strzał do przodu, potem wóz wjeżdża w dym),
 ## wind (z daleka przez 15 s: dym płynie z wiatrem i unosi się), flash (bok wozu, klatki 1-9: sam ogień),
-## orbit (1 s po strzale czas staje, a kamera obiega dym: wygląd nie może zależeć od strony).
+## orbit (1 s po strzale czas staje, a kamera obiega dym: wygląd nie może zależeć od strony),
+## source (bez strzału: trzy węzły SmokeSource, jasny dym, kurz i czarny dym, przez 5 s).
 
 const FRAMES := [2, 5, 12, 30, 90, 240]
 const DRIVE_FRAMES := [10, 50, 90, 130, 180, 240]
 const WIND_FRAMES := [5, 60, 180, 360, 600, 900]
 const FLASH_FRAMES := [1, 2, 3, 4, 6, 9]
+const SOURCE_FRAMES := [20, 60, 120, 180, 240, 300]
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -75,6 +77,9 @@ func _initialize() -> void:
 			sight._apply_thermal()
 	for i in 30:
 		await process_frame
+	if view == "source":
+		await _sources(main, tank, camera, out)
+		return
 	gun.fire()
 	if view == "orbit":
 		await _orbit(gun.get_muzzle_position() + tank.global_basis.z * 6.0 + Vector3.UP * 1.0, camera, out)
@@ -125,3 +130,29 @@ func _save_sheet(shots: Array[Image], out: String) -> void:
 		sheet.blit_rect(shots[i], Rect2i(0, 0, w, h), Vector2i((i % 3) * w, (i / 3) * h))
 	sheet.save_png(out)
 	print("ZAPISANO ", out)
+
+
+## Trzy źródła dymu obok siebie przed wozem (jasny dym, kurz, czarny dym), bez strzału.
+func _sources(main: Node, tank: Node3D, camera: Camera3D, out: String) -> void:
+	var center := tank.global_position + tank.global_basis.z * 20.0
+	var kinds := [SmokeSource.Kind.SMOKE, SmokeSource.Kind.DUST, SmokeSource.Kind.BLACK]
+	for i in kinds.size():
+		var source := SmokeSource.new()
+		source.kind = kinds[i]
+		source.amount = 4.0
+		source.heat = 0.0 if kinds[i] == SmokeSource.Kind.DUST else 3.0
+		main.add_child(source)
+		source.global_position = center + tank.global_basis.x * (float(i) - 1.0) * 4.0 + Vector3.UP * 0.3
+	camera.fov = 55
+	camera.global_position = center - tank.global_basis.z * 16.0 + Vector3.UP * 3.0
+	camera.look_at(center + Vector3.UP * 3.0)
+	camera.current = true
+	var frame := 0
+	var shots: Array[Image] = []
+	while shots.size() < SOURCE_FRAMES.size():
+		await RenderingServer.frame_post_draw
+		frame += 1
+		if frame in SOURCE_FRAMES:
+			shots.append(root.get_texture().get_image())
+	_save_sheet(shots, out)
+	quit()
