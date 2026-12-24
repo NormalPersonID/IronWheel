@@ -39,6 +39,16 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 40
 text = "0 km/h"
 
+[node name="Ammo" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 70.0
+offset_right = 424.0
+offset_bottom = 110.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 24
+text = "APFSDS 70"
+
 [node name="Controls" type="Label" parent="HUD"]
 anchors_preset = 2
 anchor_top = 1.0
@@ -52,9 +62,9 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 22
 text = "W/S: jazda    A/D: skręt    Spacja: hamulec    R: postaw wóz na koła    Strzałki: wieża i działo
-Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz    X: celownik (w nim kółko: zoom, N: termowizja)"
+Prawy przycisk myszy + ruch: obrót kamery    Kółko myszy: przybliżenie    C: kamera za wóz    X: celownik (w nim kółko: zoom, N: termowizja)    F: strzał"
 
-[node name="GunnerSight" type="Control" parent="HUD" node_paths=PackedStringArray("turret", "chase_camera")]
+[node name="GunnerSight" type="Control" parent="HUD" node_paths=PackedStringArray("turret", "chase_camera", "gun")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -65,6 +75,7 @@ mouse_filter = 2
 script = ExtResource("5_sight")
 turret = NodePath("../../Tank/Turret")
 chase_camera = NodePath("../../ChaseCamera")
+gun = NodePath("../../Tank/MainGun")
 
 [node name="Screen" type="ColorRect" parent="HUD/GunnerSight"]
 material = SubResource("ShaderMaterial_sight")

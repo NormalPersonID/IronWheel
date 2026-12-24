@@ -20,6 +20,8 @@ var zoom := 4.0
 var thermal := false
 var stabilized := true
 var ammo := "APFSDS"
+## Stan działa: GOTOWY / ŁADOWANIE / BRAK AMUNICJI.
+var gun_status := ""
 var azimuth_deg := 0.0
 var elevation_deg := 0.0
 var fine_aim_active := false
@@ -144,3 +146,5 @@ func _draw_readouts(screen: Rect2, s: float) -> void:
 	if stabilized:
 		draw_string(font, Vector2(screen.end.x - 140 * s, screen.position.y + 30 * s), "STAB",
 				HORIZONTAL_ALIGNMENT_RIGHT, 124 * s, int(18 * s), color)
+	draw_string(font, Vector2(screen.position.x + 16 * s, screen.end.y - 22 * s), gun_status,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s), color)

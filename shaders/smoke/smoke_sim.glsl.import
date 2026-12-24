@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://cl4e7hp8urrlj"
+path="res://.godot/imported/smoke_sim.glsl-b8afb828ee5c79bab7a9e369e82fe40a.res"
+
+[deps]
+
+source_file="res://shaders/smoke/smoke_sim.glsl"
+dest_files=["res://.godot/imported/smoke_sim.glsl-b8afb828ee5c79bab7a9e369e82fe40a.res"]
+
+[params]
+

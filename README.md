@@ -11,7 +11,12 @@ Agenci AI i programiści: zacznijcie od [AGENTS.md](AGENTS.md) i [docs/ETAPY.md]
 - Każde z 8 kół ma własną sprężynę i amortyzator. Koła podnoszą się o 15 cm i opadają o 20 cm względem pozycji z modelu, i kręcą się zgodnie z jazdą.
 - Kamera jedzie za wozem. Myszą można ją obracać wokół wozu i przybliżać (np. żeby obejrzeć pracę kół z bliska).
 - Kolory z Blendera są przenoszone do gry. Części bez koloru gra maluje sama (oliwkowy pancerz, czarne opony, ciemny metal).
-- Mapa testowa: progi, kłody, kamienie, rampa z platformą, skocznia, podjazd 22° i zbocze 15°.
+- Mapa testowa: progi, kłody, kamienie, rampa z platformą, skocznia, podjazd 22° i zbocze 15°, 4 cele na 200–900 m.
+- Wieża (32°/s) i działo (51°/s) ze stabilizacją dwuosiową. Gra sama przypina części modelu do wieży.
+- Celownik działonowego z ekranem jak w prawdziwym wozie: zoom 2x–20x, termowizja (zielony obraz, ciepłe cele świecą), precyzyjne celowanie myszą.
+- Strzelanie z działa 75 mm pociskami APFSDS: prawdziwy lot pocisku ze smugą, odrzut, wyrzut łuski przez klapę na wieży, 70 nabojów.
+- Realistyczne efekty: ogień z lufy, dym objętościowy (kłębi się, unosi, płynie z wiatrem, opływa wozy), kurz z ziemi, iskry i dym przy trafieniu w pancerz, ziemia przy trafieniu w grunt. Każdy strzał wygląda inaczej.
+- Dym można postawić w dowolnym miejscu na mapie (węzeł **SmokeSource**, opis w [docs/DYM.md](docs/DYM.md)).
 
 ## Sterowanie
 
@@ -31,6 +36,7 @@ Agenci AI i programiści: zacznijcie od [AGENTS.md](AGENTS.md) i [docs/ETAPY.md]
 | prawy przycisk myszy w celowniku | precyzyjne celowanie: im dalej odsuniesz mysz, tym szybciej (do 8°/s i 12°/s) |
 | kółko myszy w celowniku | przybliżenie od 2x do 20x |
 | N w celowniku | termowizja (zielony obraz, ciepłe cele świecą) |
+| F | strzał z działa 75 mm (przytrzymanie: co 1 s), 70 nabojów APFSDS |
 
 Działo ma stabilizację dwuosiową: trzyma kierunek, gdy kadłub skręca albo buja się na nierównościach.
 
@@ -47,7 +53,13 @@ Niczego nie trzeba łączyć w Blenderze: przy starcie gra sama przypina do doln
 
 ## Pobieranie nowych zmian (GitHub Desktop)
 
-Projekt jest sklonowany przez GitHub Desktop. Żeby pobrać nowe zmiany: w GitHub Desktop kliknij **Fetch origin**, a potem **Pull origin**. Godot sam zauważy zmienione pliki. Jeśli zapyta o ponowne wczytanie, wybierz **Reload**.
+Projekt jest sklonowany przez GitHub Desktop. Żeby pobrać nowe zmiany:
+
+1. Zamknij Godota (inaczej może nadpisać pobrane pliki swoimi).
+2. W GitHub Desktop kliknij **Fetch origin**, a potem **Pull origin**.
+3. Otwórz Godota. Jeśli zapyta o ponowne wczytanie plików, wybierz **Reload**.
+
+Jeśli GitHub Desktop pokaże błąd „Unable to pull when changes are present” (Godot sam zmienił jakieś pliki), wybierz w menu **Branch** → **Discard all changes...**, potwierdź przyciskiem **Discard changes** i kliknij **Pull origin** jeszcze raz. Używaj Godota **4.8**: starsza wersja zmienia pliki projektu przy każdym otwarciu.
 
 ## Jak podmienić model czołgu
 
@@ -57,7 +69,12 @@ Gra szuka w modelu obiektów o tych nazwach:
 
 - `Kolo L 1` … `Kolo L 4` (lewa burta) i `Kolo R 1` … `Kolo R 4` (prawa burta), licząc od przodu. Środek (origin) każdego koła musi być w jego osi.
 - `Hull` – kadłub. Z jego kształtu powstaje bryła zderzeń.
-- `Caly APFSDS`, `Luska`, `pocisk APFSDS` – w grze są ukryte.
+- `Turret 1` – dolna część wieży (obrót w lewo i prawo), origin w środku pierścienia wieży.
+- `Turret 2` – górna część z działem (obrót w górę i w dół), origin na osi czopów działa.
+- `Lufa`, `Peryskop gunnera`, `Peryskop Dowodcy`.
+- `Otwierana czescz od wyrzucania lusek` – klapa komory łusek, origin na zawiasie.
+- `Caly APFSDS`, `Luska`, `pocisk APFSDS` – w grze są ukryte. `Luska` i `pocisk APFSDS` są kopiowane jako wyrzucana łuska i lecący pocisk.
+- `Granat Dymny` – granaty w wyrzutniach (będą strzelać w etapie 7).
 
 Przód wozu to oś -Y w Blenderze.
 
@@ -89,6 +106,10 @@ Jeśli w Blenderze nazwiesz materiał jak w tabeli poniżej, niepomalowane czę�
 
 Materiał z Blendera o nazwie **Termowizja** gra zamienia na swoje szkło kamery termowizyjnej (ciemne, lustrzane, z fioletowo-zielonym połyskiem). Tego efektu nie da się przenieść z Blendera.
 
+## Wiatr i dym
+
+Wiatr ustawiasz w `scenes/test_track.tscn`: kliknij węzeł **Wind** i zmień w panelu **Inspector** **Speed Mps** (siła w m/s, 0 = bez wiatru) i **Direction Deg** (kierunek, w który wieje). Dym, kurz i dym ze strzałów płyną z tym wiatrem. Jak postawić własny dym (np. dymiący wrak), opisuje [docs/DYM.md](docs/DYM.md).
+
 ## Ustawienia jazdy
 
 Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepność, szybkość skrętu) da się zmienić bez programowania: w Godocie otwórz `scenes/tank.tscn`, kliknij węzeł **Tank** i zmieniaj wartości w panelu **Inspector** po prawej. Po najechaniu myszką na nazwę pojawia się opis po polsku.
@@ -99,25 +120,18 @@ Wszystkie liczby (moc, prędkości, sztywność sprężyn, tłumienie, przyczepn
 |---|---|
 | `scripts/tank.gd` | fizyka wozu: zawieszenie, napęd, opony, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem |
-| `scripts/hud.gd` | licznik prędkości |
-| `scripts/turret.gd` | wieża, działo i stabilizacja |
-| `scripts/turret_grouping.gd` | samo przypinanie części do wieży |
-| `scripts/gunner_sight.gd` | celownik działonowego |
+| `scripts/hud.gd` | licznik prędkości i stan działa |
+| `scripts/turret.gd`, `scripts/turret_grouping.gd` | wieża, działo, stabilizacja i samo przypinanie części do wieży |
+| `scripts/gunner_sight.gd`, `scripts/sight_display.gd` | celownik działonowego: zoom, termowizja, ekran |
+| `scripts/weapon/` | strzelanie: działo, pocisk ze smugą, łuski, efekty strzału i trafienia |
+| `scripts/effects/` | dym objętościowy i węzeł **SmokeSource** ([docs/DYM.md](docs/DYM.md)) |
+| `scripts/environment/wind.gd` | wiatr (węzeł **Wind** na mapie) |
 | `scripts/vehicle_paint.gd` | malowanie części, które nie mają koloru z Blendera |
-| `materials/` | materiały (kolory) wozu |
+| `materials/`, `shaders/` | materiały i shadery (wóz, termowizja, dym, ogień, ziemia) |
 | `scenes/main.tscn` | główna scena gry |
-| `scenes/tank.tscn` | wóz (model + fizyka) |
-| `scenes/test_track.tscn` | mapa testowa |
-| `tests/drive_test.gd` | automatyczny test jazdy (dla programisty) |
-| `tests/camera_test.gd` | automatyczny test kamery (dla programisty) |
-| `tests/paint_test.gd` | automatyczny test malowania (dla programisty) |
-| `tests/turret_test.gd` | automatyczny test wieży i celownika (dla programisty) |
+| `scenes/tank.tscn` | wóz (model, fizyka, wieża, działo) |
+| `scenes/test_track.tscn` | mapa testowa z celami i wiatrem |
+| `tests/` | automatyczne testy (dla programisty): jazda, kamera, kolory, wieża i celownik, strzelanie, dym |
+| `docs/ETAPY.md` | co zrobiono w każdym etapie i co dalej |
 
-Testy uruchamia się bez okna:
-
-```
-godot --headless --path . --fixed-fps 120 res://tests/drive_test.tscn
-godot --headless --path . --fixed-fps 60 res://tests/camera_test.tscn
-godot --headless --path . res://tests/paint_test.tscn
-godot --headless --path . --fixed-fps 120 res://tests/turret_test.tscn
-```
+Testy uruchamia programista albo agent poleceniem `tools/run_tests.sh` (Linux, bez okna gry). Opis jest w [AGENTS.md](AGENTS.md).

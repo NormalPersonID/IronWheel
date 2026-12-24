@@ -43,6 +43,11 @@ for scene in tests/*_test.tscn; do
 	if ! echo "$output" | grep -q 'RESULT: PASS'; then
 		failed=1
 	fi
+	# Błąd skryptu albo silnika też jest błędem testu, nawet jeśli test doszedł do końca.
+	if echo "$output" | grep -E '^(SCRIPT ERROR|ERROR):' | grep -v -q -E 'leaked at exit'; then
+		echo "BŁĄD SKRYPTU LUB SILNIKA W TRAKCIE TESTU (patrz wyżej)"
+		failed=1
+	fi
 done
 
 if [ "$failed" -eq 0 ]; then
