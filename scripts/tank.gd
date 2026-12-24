@@ -100,6 +100,9 @@ var speed_kmh: float:
 	get:
 		return linear_velocity.dot(global_basis.z) * 3.6
 
+## Gaz i skręt z klawiszy (-1..1), np. dla dźwięku silnika.
+var throttle_input := 0.0
+var steer_input := 0.0
 var _wheels: Array[Wheel] = []
 ## Prędkość obwodowa kół lewej i prawej burty (m/s).
 var _side_speed: Array[float] = [0.0, 0.0]
@@ -158,6 +161,8 @@ func _physics_process(delta: float) -> void:
 	var throttle := Input.get_axis("drive_backward", "drive_forward")
 	var steer := Input.get_axis("turn_left", "turn_right")
 	var handbrake := Input.is_action_pressed("brake")
+	throttle_input = throttle
+	steer_input = steer
 	_update_suspension()
 	_update_drive(delta, throttle, steer, handbrake)
 	_apply_air_drag()
@@ -168,6 +173,11 @@ func _physics_process(delta: float) -> void:
 func get_wheel_compression(index: int) -> float:
 	var travel := bump_travel + droop_travel
 	return clampf((travel - _wheels[index].center_offset) / travel, 0.0, 1.0)
+
+
+## Środek koła w świecie (np. skąd dochodzi dźwięk zawieszenia).
+func get_wheel_position(index: int) -> Vector3:
+	return _wheels[index].node.global_position
 
 
 func get_wheel_count() -> int:

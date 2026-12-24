@@ -1,0 +1,59 @@
+# Dźwięki gry
+
+Wrzuć plik do tego folderu (`sounds/`) pod jedną z nazw z tabeli, a gra użyje go zamiast dźwięku
+zastępczego. Nic więcej nie trzeba ustawiać.
+
+- Format: `.wav` (najlepiej), `.ogg` albo `.mp3`. Najlepiej **mono**, 44 100 Hz albo 48 000 Hz.
+  Dźwięk mono gra może ustawić w przestrzeni (słychać, z której strony dochodzi).
+- Kilka wersji jednego dźwięku (gra losuje jedną za każdym razem, mniej monotonnie):
+  `strzal.wav`, `strzal_2.wav`, `strzal_3.wav`, ... (do 8 wersji).
+- Dźwięki **zapętlone** muszą się płynnie łączyć: koniec ma przechodzić w początek bez trzasku i bez
+  ciszy na początku ani na końcu. Gra sama ustawia je w pętli.
+- Wysokość i głośność zmienia gra (np. silnik jest wyżej przy większej prędkości), więc nagraj
+  dźwięk w jednym, średnim stanie.
+
+| Plik | Pętla | Co to ma być | Długość |
+|---|---|---|---|
+| `silnik_jalowy` | tak | silnik diesla na wolnych obrotach (bez gazu) | 1–4 s |
+| `silnik_praca` | tak | ten sam silnik pod obciążeniem, średnie obroty (przy gazie) | 1–4 s |
+| `opony` | tak | szum dużych opon toczących się po ziemi lub asfalcie | 2–5 s |
+| `wieza` | tak | elektryczny lub hydrauliczny napęd obrotu wieży (buczenie, wycie) | 1–3 s |
+| `dzialo_naped` | tak | napęd podnoszenia działa (może być podobny do wieży, wyższy) | 1–3 s |
+| `strzal` | nie | wystrzał armaty (huk, bez długiego echa) | 1–3 s |
+| `strzal_echo` | nie | echo / pogłos po strzale (gra puszcza je chwilę po strzale) | 2–5 s |
+| `zawieszenie` | nie | stuknięcie i skrzypnięcie zawieszenia (wjazd na próg, kamień) | 0,2–0,8 s |
+| `uderzenie` | nie | ciężkie metaliczne uderzenie wozu (lądowanie, zderzenie) | 0,5–2 s |
+| `luska` | nie | metalowa łuska spadająca na ziemię (brzęk) | 0,2–1 s |
+| `trafienie_pancerz` | nie | pocisk trafia w pancerz (metaliczne uderzenie) | 0,5–2 s |
+| `trafienie_ziemia` | nie | pocisk trafia w ziemię (głuche uderzenie, ziemia) | 0,5–2 s |
+| `granat_wystrzal` | nie | wystrzał granatu dymnego z wyrzutni (krótki „puk”) | 0,2–0,6 s |
+| `granat_wybuch` | nie | rozerwanie granatu dymnego w powietrzu (krótki huk) | 0,5–1,5 s |
+
+## Jak gra używa dźwięków
+
+- Dźwięk dochodzi z miejsca, w którym coś się dzieje. Im bliżej kamera, tym głośniej.
+- Daleki dźwięk przychodzi później niż obraz (prędkość dźwięku 343 m/s): trafienie na 900 m słychać po ok. 2,6 s.
+- W celowniku działonowego (X) cały dźwięk świata jest przytłumiony, jak z wnętrza wozu.
+
+## Skąd brać dźwięki
+
+Szukaj dźwięków z licencją **CC0** (wolno ich używać za darmo bez podawania autora):
+
+- https://freesound.org (wpisz np. `tank engine idle`, `diesel engine loop`, `cannon shot`, `shell casing`,
+  `metal impact heavy`, `hydraulic motor`). Po lewej zaznacz filtr licencji **Creative Commons 0**.
+  Pobranie wymaga darmowego konta.
+- https://sonniss.com/gameaudiogdc (darmowe paczki dźwięków do gier, licencja pozwala używać w grach).
+
+Dźwięki z licencją „Attribution” (CC BY) też można, ale wtedy trzeba podać autora. Zapisz wtedy
+nazwę autora i link w pliku `sounds/AUTORZY.md`.
+
+## FL Studio: zapis dźwięku dla gry
+
+1. Ułóż dźwięk w Playliście (np. połącz kilka nagrań silnika, dodaj EQ).
+2. Dla pętli: zaznacz na linijce czasu dokładny fragment (od początku do końca pętli), żeby eksport
+   nie dodał ciszy na końcu.
+3. **File → Export → Wave file...**, wpisz nazwę z tabeli (np. `silnik_jalowy`) i zapisz.
+4. W oknie eksportu: **Mode: Full song** (albo zaznaczony fragment), **Tail: Cut remainder** (dla pętli),
+   format **16-bit**, **44 100 Hz**. Kliknij **Start**.
+5. Przenieś plik do folderu `sounds` w projekcie (ten sam folder co ten plik) i wyślij go przez
+   GitHub Desktop.

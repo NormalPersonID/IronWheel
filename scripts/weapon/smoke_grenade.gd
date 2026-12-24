@@ -124,6 +124,7 @@ func _place_mesh(ahead: float) -> void:
 func _launch_effects() -> void:
 	var world := get_parent()
 	var direction := _velocity.normalized()
+	SoundLibrary.play_at(world, "granat_wystrzal", _position, -2.0)
 	WeaponEffects._flash(world, _position, direction, 0, Vector2.ONE * randf_range(0.35, 0.55), {
 		life = 0.03, tongues = 10.0, raggedness = 1.0,
 	})
@@ -154,6 +155,7 @@ func _burst() -> void:
 ## Rozerwanie granatu w `point`. Działa też bez karty graficznej (wtedy bez dymu i bez płonących kawałków).
 static func burst(world: Node, point: Vector3, velocity: Vector3, center: Vector3, exclude: Array[RID] = []) -> void:
 	var drift := Vector3(velocity.x, 0.0, velocity.z) * 0.2
+	SoundLibrary.play_at(world, "granat_wybuch", point, 2.0)
 	# Błysk ładunku rozrywającego: pomarańczowo-żółta kula ognia.
 	WeaponEffects._flash(world, point, Vector3.UP, 0, Vector2.ONE * randf_range(1.4, 2.2), {
 		life = randf_range(0.07, 0.1), tongues = randf_range(9.0, 14.0), raggedness = 1.0, grow = 1.7,

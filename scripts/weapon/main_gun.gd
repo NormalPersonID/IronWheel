@@ -144,6 +144,11 @@ func fire() -> void:
 			_muzzle_point, 1 << (Turret.OWN_VEHICLE_LAYER - 1))
 	WeaponEffects.sabot_discard(world, muzzle, direction * muzzle_velocity)
 
+	SoundLibrary.play_at(world, "strzal", muzzle, 6.0)
+	# Echo od otoczenia przychodzi chwilę później i z dalszej odległości.
+	get_tree().create_timer(randf_range(0.25, 0.45)).timeout.connect(func() -> void:
+		if is_instance_valid(world):
+			SoundLibrary.play_at(world, "strzal_echo", muzzle + direction * 40.0, -4.0))
 	body.apply_impulse(-direction * recoil_impulse, _gun.global_position - body.global_position)
 	_animate_recoil()
 	_animate_casing_ejection()

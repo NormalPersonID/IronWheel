@@ -1,6 +1,6 @@
 # IronWheel: instrukcja dla agentów AI
 
-Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (etapy 1–7 scalone, poprawka kamery `poprawka-kamera-luski` czeka na test, następny etap 8: dźwięki). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
+Przeczytaj ten plik w całości, zanim cokolwiek zmienisz. Potem przeczytaj [docs/ETAPY.md](docs/ETAPY.md), gdzie jest zapisane, co już zrobiono, jakie decyzje podjęto, co jest w toku i jaki jest następny etap (etapy 1–7 scalone, teraz etap 8: dźwięki, gałąź `etap-8-dzwieki`). Dym i kurz opisuje [docs/DYM.md](docs/DYM.md).
 
 ## Projekt w skrócie
 
@@ -36,7 +36,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `project.godot` | ustawienia projektu, mapa klawiszy (akcje niżej) |
 | `models/Czolg_1.glb` | model wozu z Blendera (podmienia go użytkownik) |
 | `scenes/main.tscn` | scena gry: mapa, wóz, kamera, HUD |
-| `scenes/tank.tscn` | wóz: `Tank` (RigidBody3D) → `Model`, `HullCollision`, `TurretCollision`, `Paint`, `Turret` (etap 4), `MainGun` (etap 6), `SmokeLauncher` (etap 7) |
+| `scenes/tank.tscn` | wóz: `Tank` (RigidBody3D) → `Model`, `HullCollision`, `TurretCollision`, `Paint`, `Turret` (etap 4), `MainGun` (etap 6), `SmokeLauncher` (etap 7), `VehicleAudio` (etap 8) |
 | `scenes/test_track.tscn` | mapa testowa (progi, kłody, kamienie, rampy, skocznia, podjazd 22°, zbocze 15°) |
 | `scripts/tank.gd` | fizyka jazdy: zawieszenie, opony, napęd, skręt burtowy |
 | `scripts/chase_camera.gd` | kamera za wozem, obracana myszą |
@@ -48,6 +48,7 @@ Gałąź `driving-physics` jest archiwalna, bo jej zawartość została podzielo
 | `scripts/weapon/main_gun.gd`, `projectile.gd`, `spent_casing.gd`, `weapon_effects.gd`, `shaders/tracer_trail.gdshader` | działo 75 mm: strzał, pocisk ze smugą, łuski, efekty (etap 6) |
 | `scripts/effects/smoke_field.gd`, `scripts/effects/smoke_gpu.gd`, `shaders/smoke/smoke_sim.glsl`, `shaders/smoke/smoke_render.gdshader` | dym objętościowy: obszar dymu, jego zasoby na karcie graficznej, symulacja gazu (shader obliczeniowy) i rysowanie promieniami (etap 6, opis w [docs/DYM.md](docs/DYM.md)) |
 | `scripts/weapon/smoke_launcher.gd`, `scripts/weapon/smoke_grenade.gd` | granaty dymne: wyrzutnie, tryby i salwy, lot i rozerwanie granatu, płonący fosfor (etap 7) |
+| `scripts/audio/sound_library.gd`, `scripts/audio/vehicle_audio.gd`, `sounds/` | dźwięki: wczytywanie plików z `sounds/` (albo dźwięki zastępcze z kodu), szyna „Swiat” z przytłumieniem w celowniku, silnik, opony, zawieszenie, uderzenia, napędy wieży (etap 8, lista plików w `sounds/README.md`) |
 | `scripts/effects/smoke_source.gd` | węzeł `SmokeSource`: dym w dowolnym miejscu sceny, ustawiany w Inspectorze |
 | `shaders/effects/flash.gdshader` | błysk ognia (wylot lufy, trafienie) z kształtem z szumu, każdy inny (etap 6) |
 | `scripts/environment/wind.gd` | węzeł `Wind` na mapie: wiatr dla dymu i kurzu (globalny parametr shaderów `wind_velocity`) |
@@ -127,6 +128,7 @@ Skrypt sam pobiera Godota 4.8 (do `../.ironwheel-cache`), importuje projekt i ur
 
 - `gun_test` (etap 6): prędkość wylotowa, balistyka, trafienie celu, odrzut, klapa i łuski, szybkostrzelność, pusty magazynek.
 - `grenade_test` (etap 7): liczba rur w każdej grupie wyrzutni, salwy w trybie PRZÓD (7, 7, 7, 5, 5, 5, 3, 3, 3, 1, 1, 1 granatów), przeładowanie 3 s, puste rury, odległość i wysokość rozerwania, tryb TYŁ (8 salw po 1 granacie, do tyłu).
+- `audio_test` (etap 8): każdy dźwięk istnieje (plik albo zastępczy), silnik wyżej przy jeździe, brak uderzeń na postoju i przy hamowaniu, napęd wieży przy obrocie, uderzenie i zawieszenie po spadnięciu z 3 m, przytłumienie w celowniku.
 - `smoke_test` (etap 6): bez karty graficznej `SmokeSource` i efekty trafień działają bez błędów i nie tworzą obszarów dymu.
 
 Ważne ograniczenie: tryb bez okna (`--headless`) niczego nie rysuje i nie kompiluje shaderów. Do oglądania samego modelu służy `tools/model_preview.py` (potrzebuje `numpy` i `pillow`).

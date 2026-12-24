@@ -12,8 +12,8 @@ Każdy etap to osobna gałąź i osobny Pull Request do `main`. Etap scala się 
 | 6. Strzelanie APFSDS 75 mm, efekty, dym objętościowy | scalony | `etap-6-strzelanie` | #8 |
 | 7. Granaty dymne (G) | scalony | `etap-7-granaty-dymne` | #9 |
 | Poprawka: dym zawsze widoczny, dym z lufy i łusek jedzie z wozem, ostrzeżenia | scalony | `poprawka-dym-widocznosc` | #10 |
-| Poprawka: kamera nie przyskakuje do łusek | **czeka na test użytkownika** | `poprawka-kamera-luski` | #11 |
-| 8. Dźwięki | **następny**, do ustalenia z użytkownikiem | – | – |
+| Poprawka: kamera nie przyskakuje do łusek | scalony | `poprawka-kamera-luski` | #11 |
+| 8. Dźwięki | **w toku**: system gotowy, użytkownik szuka plików dźwięków | `etap-8-dzwieki` | #12 |
 
 ---
 
@@ -221,6 +221,21 @@ Odrzucone: dym z cząsteczek z teksturą, mgła `FogVolume` (rozmyta plama w nis
 Źródła o prawdziwych granatach: [M243 smoke grenade launcher (Wikipedia)](https://en.wikipedia.org/wiki/M243_smoke_grenade_launcher): L8 daje chmurę od ziemi do ok. 7 m, 20–50 m od wozu, w 2–6 s. [Army Guide, L8](https://www.army-guide.com/eng/product3823.html): płonące kawałki fosforu spadają na ziemię i dalej dymią. [Army Guide](https://army-guide.com/eng/product3836.html): zasłona trzyma się ok. 3 minut.
 
 **Na później:** dźwięk, uzupełnianie granatów.
+
+---
+
+## Etap 8: dźwięki (PR #12, w toku)
+
+**Wymagania użytkownika:** sam chce znaleźć dźwięki (z pomocą agenta) i łączyć je w FL Studio. Na początek: silnik, praca zawieszenia, uderzenie przy spadnięciu z wysokości albo przy dużej prędkości, obrót wieży, strzał i reszta zaproponowanych (trafienia, łuski, granaty, opony). W celowniku dźwięk przytłumiony, a im bliżej kamera wozu, tym głośniej.
+
+**Jak to działa:**
+- `scripts/audio/sound_library.gd` (`SoundLibrary`): dźwięk o nazwie `X` to plik `sounds/X.wav` (albo `.ogg`, `.mp3`), wersje `X_2` … `X_8` są losowane. Bez pliku gra tworzy prosty dźwięk zastępczy w kodzie, więc wszystko działa od razu. Lista nazw i opis nagrań: [sounds/README.md](../sounds/README.md).
+- Wszystkie dźwięki to `AudioStreamPlayer3D` na szynie „Swiat” (tworzona w kodzie). Słuchaczem jest bieżąca kamera, więc dźwięk cichnie z odległością. Daleki dźwięk przychodzi z opóźnieniem (343 m/s). W celowniku (`GunnerSight._set_active`) szyna dostaje filtr dolnoprzepustowy 900 Hz i −3 dB.
+- `scripts/audio/vehicle_audio.gd` (węzeł `VehicleAudio` w `scenes/tank.tscn`, z tyłu wozu przy silniku): silnik z dwóch pętli (jałowy i praca, przenikanie z gazem), wysokość z prędkości i biegów (zmiana biegu przy 18, 35, 55, 75 km/h), opony z prędkości, stuknięcie zawieszenia przy szybkim ugięciu koła (>0,7 m/s), uderzenie przy nagłej zmianie prędkości (>2,2 m/s w 0,08 s ponad zwykłe przyspieszenie), napędy wieży i działa z prędkości obrotu. Ustawienia w Inspectorze.
+- Strzał i echo (`MainGun.fire`), trafienia (`WeaponEffects.impact`), brzęk łuski przy uderzeniu (`SpentCasing._on_hit`), wystrzał i rozerwanie granatu (`SmokeGrenade`).
+- `Tank` ma teraz `throttle_input`, `steer_input` i `get_wheel_position()`.
+
+**Test (`tests/audio_test.tscn`):** wszystkie 14 dźwięków istnieją; silnik 0,97 na postoju i 1,41 przy 40 km/h; 0 uderzeń na postoju i przy hamowaniu; napęd wieży 1,0 przy obrocie i 0 po zatrzymaniu; po spadnięciu z 3 m 1 uderzenie i 16 stuknięć zawieszenia; przytłumienie w celowniku włącza się i wyłącza.
 
 ---
 

@@ -225,6 +225,7 @@ static func sabot_discard(world: Node, muzzle: Vector3, velocity: Vector3) -> vo
 static func impact(world: Node, point: Vector3, normal: Vector3, velocity: Vector3, armor: bool) -> void:
 	var direction := velocity.normalized() if velocity.length() > 1.0 else -normal
 	var field := SmokeField.at(world, point, point, Vector3(30, 16, 30))
+	SoundLibrary.play_at(world, "trafienie_pancerz" if armor else "trafienie_ziemia", point, 4.0)
 	if armor:
 		_armor_hit(world, field, point, normal, direction)
 	else:
